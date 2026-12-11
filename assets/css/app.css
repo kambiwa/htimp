@@ -3,6 +3,7 @@
 
 @import "tailwindcss" source(none);
 @import "phoenix-colocated/htimp/colocated.css";
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 @source "../css";
 @source "../js";
 @source "../../lib/htimp_web";

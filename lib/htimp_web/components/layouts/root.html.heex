@@ -4,40 +4,45 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="csrf-token" content={get_csrf_token()} />
-    <.live_title default="Htimp" suffix=" · Phoenix Framework" phx-no-format>{assigns[:page_title]}</.live_title>
+    <.live_title default="HTIMP" suffix=" · HTIMP" phx-no-format>{assigns[:page_title]}</.live_title>
     <link phx-track-static rel="stylesheet" href={~p"/assets/css/app.css"} />
     <script defer phx-track-static type="text/javascript" src={~p"/assets/js/app.js"}>
     </script>
     <script>
       (() => {
-        const systemTheme = () => matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        const media = matchMedia("(prefers-color-scheme: dark)");
+        const systemTheme = () => media.matches ? "dark" : "light";
 
-        const setTheme = (theme) => {
-          if (theme === "system") {
-            localStorage.removeItem("phx:theme");
-            document.documentElement.setAttribute("data-theme", systemTheme());
-            document.documentElement.setAttribute("data-theme-source", "system");
-          } else {
-            localStorage.setItem("phx:theme", theme);
-            document.documentElement.setAttribute("data-theme", theme);
-            document.documentElement.setAttribute("data-theme-source", "user");
-          }
+        // localStorage can throw (private mode, blocked storage)
+        const read = () => { try { return localStorage.getItem("phx:theme"); } catch (_e) { return null; } };
+        const write = (theme) => {
+          try {
+            theme === "system" ? localStorage.removeItem("phx:theme") : localStorage.setItem("phx:theme", theme);
+          } catch (_e) {}
         };
-        if (!document.documentElement.hasAttribute("data-theme")) {
-          setTheme(localStorage.getItem("phx:theme") || "system");
-        }
-        window.addEventListener("storage", (e) => e.key === "phx:theme" && setTheme(e.newValue || "system"));
-        window.addEventListener("phx:set-theme", (e) => setTheme(e.target.dataset.phxTheme));
 
-        matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
-          if (document.documentElement.getAttribute("data-theme-source") === "system") {
-            document.documentElement.setAttribute("data-theme", systemTheme());
-          }
+        const applyTheme = (theme) => {
+          const root = document.documentElement;
+          root.setAttribute("data-theme", theme === "system" ? systemTheme() : theme);
+          root.setAttribute("data-theme-source", theme === "system" ? "system" : "user");
+        };
+
+        // runs before first paint, so there is no light flash in dark mode
+        applyTheme(read() || "system");
+
+        window.addEventListener("storage", (e) => e.key === "phx:theme" && applyTheme(e.newValue || "system"));
+        window.addEventListener("phx:set-theme", (e) => {
+          const theme = e.target.dataset.phxTheme;
+          write(theme);
+          applyTheme(theme);
+        });
+        media.addEventListener("change", () => {
+          if (document.documentElement.getAttribute("data-theme-source") === "system") applyTheme("system");
         });
       })();
     </script>
   </head>
-  <body>
+  <body class="min-h-screen bg-[#F1F0EB] text-[#343B46] antialiased dark:bg-[#0B1424] dark:text-slate-200">
     {@inner_content}
   </body>
 </html>
