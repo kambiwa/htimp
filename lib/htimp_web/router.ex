@@ -21,6 +21,8 @@ defmodule HtimpWeb.Router do
     pipe_through :browser
 
     live "/", Unauth.Home.Index, :home
+    live "/programmes", Unauth.Programs.Index, :index
+    live "/admissions", Unauth.Admissions.Index, :index
   end
 
   # Other scopes may use custom stacks.
@@ -52,6 +54,8 @@ defmodule HtimpWeb.Router do
 
     live_session :require_authenticated_user,
       on_mount: [{HtimpWeb.UserAuth, :require_authenticated}] do
+
+      live "/dashboard", Admin.Dashboard.Index, :index
       live "/users/settings", UserLive.Settings, :edit
       live "/users/settings/confirm-email/:token", UserLive.Settings, :confirm_email
     end
@@ -59,17 +63,17 @@ defmodule HtimpWeb.Router do
     post "/users/update-password", UserSessionController, :update_password
   end
 
-  scope "/", HtimpWeb do
-    pipe_through [:browser]
+    scope "/", HtimpWeb do
+      pipe_through [:browser]
 
-    live_session :current_user,
-      on_mount: [{HtimpWeb.UserAuth, :mount_current_scope}] do
-      live "/users/register", UserLive.Registration, :new
-      live "/users/log-in", UserLive.Login, :new
-      live "/users/log-in/:token", UserLive.Confirmation, :new
+      live_session :current_user,
+        on_mount: [{HtimpWeb.UserAuth, :mount_current_scope}] do
+        live "/", Unauth.Home.Index, :home
+        live "/users/register", UserLive.Registration, :new
+        live "/users/log-in", UserLive.Login, :new
+      end
+
+      post "/users/log-in", UserSessionController, :create
+      delete "/users/log-out", UserSessionController, :delete
     end
-
-    post "/users/log-in", UserSessionController, :create
-    delete "/users/log-out", UserSessionController, :delete
-  end
 end

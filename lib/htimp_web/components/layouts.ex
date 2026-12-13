@@ -46,12 +46,12 @@ defmodule HtimpWeb.Layouts do
             <.nav_link href="/#home" label="Home" active={@current_page == :home} />
             <.nav_link href="/#about" label="About Us" active={@current_page == :about} />
             <.nav_link
-              href="/#programmes"
+              href="/programmes"
               label="Programmes"
               active={@current_page == :programmes}
             />
             <.nav_link
-              href="/#admissions"
+              href="/admissions"
               label="Admissions"
               active={@current_page == :admissions}
             />
@@ -172,7 +172,7 @@ defmodule HtimpWeb.Layouts do
             <h2 class="text-sm font-bold text-[#F2B900]">Explore</h2>
             <ul class="mt-4 space-y-2 text-sm text-white/75">
               <li><a href="/#about" class="hover:text-white">About Us</a></li>
-              <li><a href="/#programmes" class="hover:text-white">Programmes</a></li>
+              <li><a href="/programmes" class="hover:text-white">Programmes</a></li>
               <li><a href="/#admissions" class="hover:text-white">Admissions</a></li>
               <li><a href="/#clinical-training" class="hover:text-white">Clinical Training</a></li>
             </ul>

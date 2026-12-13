@@ -1,0 +1,203 @@
+<Layouts.unauth_app flash={@flash} current_scope={@current_scope} current_page={:admissions}>
+  <div class="lw">
+    <%!-- HEADER --%>
+    <section class="relative isolate overflow-clip bg-[#172D52] text-white dark:bg-[#0F1D36]">
+      <div class="lw-grid absolute inset-0 -z-10"></div>
+      <div class="lw-orb -left-24 -top-24 -z-10 h-80 w-80 bg-[#2f6fd1]/50"></div>
+      <div class="lw-orb -right-16 bottom-0 -z-10 h-72 w-72 bg-[#F2B900]/25"></div>
+      <div class="lw-rise mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
+        <p class="text-xs font-bold uppercase tracking-[0.2em] text-[#F2B900]">Admissions</p>
+        <h1 class="mt-3 text-4xl font-extrabold tracking-tight sm:text-5xl">Apply online</h1>
+        <p class="mt-4 max-w-2xl text-base leading-7 text-white/75 sm:text-lg">
+          No queues and no paper forms. Apply, upload your documents and follow your application from your phone.
+        </p>
+        <.link navigate={~p"/admissions/track"} class="mt-6 inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/5 px-5 py-3 text-sm font-bold backdrop-blur transition hover:-translate-y-0.5 hover:bg-white/15">
+          <.icon name="hero-magnifying-glass" class="size-4" /> Already applied? Track your application
+        </.link>
+      </div>
+    </section>
+
+    <section class="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+      <div class="grid gap-10 lg:grid-cols-[.8fr_1.4fr]">
+        <%!-- HOW IT WORKS --%>
+        <aside class="space-y-8">
+          <div>
+            <h2 class="text-xl font-extrabold text-[#172D52] dark:text-white">How it works</h2>
+            <ol class="mt-5 space-y-5">
+              <li :for={{n, title, text} <- [
+                {1, "Choose a programme", "Pick the diploma or upgrading route."},
+                {2, "Fill in the form", "Your details, schooling and next of kin."},
+                {3, "Upload documents", "Photos or PDFs of your ID and results."},
+                {4, "We review it", "The admissions office checks your application."},
+                {5, "Track the decision", "Use your reference number and email."}
+              ]} class="flex gap-4">
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F2B900] text-sm font-black text-[#172D52] ring-4 ring-[#F2B900]/20">
+                  {n}
+                </span>
+                <div>
+                  <p class="font-bold text-[#172D52] dark:text-white">{title}</p>
+                  <p class="text-sm leading-6 text-slate-600 dark:text-slate-400">{text}</p>
+                </div>
+              </li>
+            </ol>
+          </div>
+
+          <div class="rounded-2xl border border-[#172D52]/10 bg-white p-5 dark:border-white/10 dark:bg-[#111E35]">
+            <h3 class="font-bold text-[#172D52] dark:text-white">Have ready</h3>
+            <ul class="mt-3 space-y-2 text-sm text-slate-600 dark:text-slate-400">
+              <li class="flex gap-2"><.icon name="hero-check-circle" class="mt-0.5 size-4 shrink-0 text-[#8A6A00] dark:text-[#F2B900]" /> NRC or passport (photo or scan)</li>
+              <li class="flex gap-2"><.icon name="hero-check-circle" class="mt-0.5 size-4 shrink-0 text-[#8A6A00] dark:text-[#F2B900]" /> Grade 12 certificate or statement of results</li>
+              <li class="flex gap-2"><.icon name="hero-check-circle" class="mt-0.5 size-4 shrink-0 text-[#8A6A00] dark:text-[#F2B900]" /> Council registration certificate, if applying to the abridged programme</li>
+              <li class="flex gap-2"><.icon name="hero-check-circle" class="mt-0.5 size-4 shrink-0 text-[#8A6A00] dark:text-[#F2B900]" /> A working phone number and email address</li>
+            </ul>
+            <p class="mt-4 text-xs leading-5 text-slate-500 dark:text-slate-400">
+              Files must be PDF, JPG or PNG, up to 5 MB each. Minimum subject grades and intake dates are set by the college; contact admissions to confirm them.
+            </p>
+          </div>
+        </aside>
+
+        <%!-- SUCCESS --%>
+        <div :if={@submitted} class="lw-rise rounded-3xl border border-[#F2B900] bg-white p-8 text-center shadow-xl dark:bg-[#111E35]">
+          <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#F2B900] text-[#172D52]">
+            <.icon name="hero-check" class="size-8" />
+          </span>
+          <h2 class="mt-5 text-2xl font-extrabold text-[#172D52] dark:text-white">Application received</h2>
+          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">
+            Thank you, {@submitted.first_name}. Keep this reference number safe. You will need it with your email to track your application.
+          </p>
+          <p class="mx-auto mt-6 w-fit rounded-2xl bg-[#172D52] px-6 py-4 font-mono text-2xl font-black tracking-widest text-[#F2B900] dark:bg-[#0B1424]">
+            {@submitted.reference}
+          </p>
+          <p class="mt-4 text-sm text-slate-600 dark:text-slate-400">
+            Applying for <strong>{programme_name(@submitted.programme)}</strong>
+          </p>
+          <.link navigate={~p"/admissions/track"} class="mt-8 inline-flex items-center gap-2 rounded-xl bg-[#F2B900] px-6 py-3.5 text-sm font-bold text-[#172D52] shadow-lg shadow-[#F2B900]/25 transition hover:-translate-y-0.5">
+            Track my application <.icon name="hero-arrow-right" class="size-4" />
+          </.link>
+        </div>
+
+        <%!-- FORM --%>
+        <div :if={!@submitted} class="rounded-3xl border border-[#172D52]/10 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-[#111E35] sm:p-8">
+          <%!-- progress --%>
+          <ol class="mb-8 flex items-center gap-2" aria-label="Progress">
+            <li :for={{n, label} <- @steps} class="flex flex-1 flex-col gap-2">
+              <span class={["h-1.5 rounded-full transition-colors", n <= @step && "bg-[#F2B900]", n > @step && "bg-[#172D52]/10 dark:bg-white/10"]}></span>
+              <span class={["hidden text-xs font-bold sm:block", n == @step && "text-[#172D52] dark:text-white", n != @step && "text-slate-400"]}>{label}</span>
+            </li>
+          </ol>
+          <p class="mb-6 text-xs font-bold uppercase tracking-wider text-[#8A6A00] dark:text-[#F2B900] sm:hidden">
+            Step {@step} of 5
+          </p>
+
+          <.form for={@form} id="application-form" phx-change="validate" phx-submit="advance">
+            <%!-- All steps stay in the DOM (hidden) so values and uploads persist. --%>
+
+            <%!-- 1. PROGRAMME --%>
+            <div class={[@step != 1 && "hidden"]}>
+              <h2 class="text-xl font-extrabold text-[#172D52] dark:text-white">Which programme are you applying for?</h2>
+              <div class="mt-5 grid gap-3">
+                <label :for={p <- @programmes} class="flex cursor-pointer items-center gap-4 rounded-2xl border border-[#172D52]/10 bg-[#F1F0EB] p-4 transition hover:border-[#F2B900] has-[:checked]:border-[#F2B900] has-[:checked]:bg-white has-[:checked]:shadow-lg dark:border-white/10 dark:bg-[#0B1424] dark:has-[:checked]:bg-[#111E35]">
+                  <input type="radio" name={@form[:programme].name} value={p.id} checked={@form[:programme].value == p.id} class="peer sr-only" />
+                  <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 border-[#172D52]/30 peer-checked:border-[#F2B900] peer-checked:bg-[#F2B900] dark:border-white/30"></span>
+                  <span>
+                    <span class="block font-bold text-[#172D52] dark:text-white">{p.name}</span>
+                    <span class="block text-xs text-slate-500 dark:text-slate-400">{p.duration}</span>
+                  </span>
+                </label>
+              </div>
+              <p :for={msg <- Enum.map(@form[:programme].errors, &translate_error/1)} class="mt-3 text-sm font-semibold text-red-600">{msg}</p>
+            </div>
+
+            <%!-- 2. ABOUT YOU --%>
+            <div class={[@step != 2 && "hidden"]}>
+              <h2 class="text-xl font-extrabold text-[#172D52] dark:text-white">About you</h2>
+              <div class="mt-5 grid gap-x-4 sm:grid-cols-2">
+                <.input field={@form[:first_name]} label="First name" autocomplete="given-name" />
+                <.input field={@form[:last_name]} label="Last name" autocomplete="family-name" />
+                <.input field={@form[:date_of_birth]} type="date" label="Date of birth" />
+                <.input field={@form[:gender]} type="select" label="Gender" prompt="Select" options={["Female", "Male"]} />
+                <.input field={@form[:nrc_number]} label="NRC number" placeholder="e.g. 123456/78/1" />
+                <.input field={@form[:phone]} type="tel" label="Phone number" autocomplete="tel" />
+                <div class="sm:col-span-2"><.input field={@form[:email]} type="email" label="Email address" autocomplete="email" /></div>
+                <div class="sm:col-span-2"><.input field={@form[:address]} type="textarea" label="Home address" /></div>
+                <.input field={@form[:next_of_kin_name]} label="Next of kin: full name" />
+                <.input field={@form[:next_of_kin_phone]} type="tel" label="Next of kin: phone" />
+              </div>
+            </div>
+
+            <%!-- 3. EDUCATION --%>
+            <div class={[@step != 3 && "hidden"]}>
+              <h2 class="text-xl font-extrabold text-[#172D52] dark:text-white">Your education</h2>
+              <div class="mt-5 grid gap-x-4 sm:grid-cols-2">
+                <.input field={@form[:school_name]} label="Secondary school attended" />
+                <.input field={@form[:exam_year]} type="number" label="Year of Grade 12 results" />
+                <div class="sm:col-span-2">
+                  <.input field={@form[:results_summary]} type="textarea" label="Your Grade 12 subjects and grades" placeholder="e.g. English 4, Mathematics 5, Biology 3, Chemistry 4, Civic Education 5" />
+                </div>
+                <.input :if={abridged?(@form)} field={@form[:council_reg_no]} label="Council registration number" />
+                <.input :if={abridged?(@form)} field={@form[:employer]} label="Current employer or facility" />
+              </div>
+            </div>
+
+            <%!-- 4. DOCUMENTS --%>
+            <div class={[@step != 4 && "hidden"]}>
+              <h2 class="text-xl font-extrabold text-[#172D52] dark:text-white">Upload your documents</h2>
+              <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">PDF, JPG or PNG, up to 5 MB each. A clear phone photo is fine.</p>
+
+              <div class="mt-5 space-y-4">
+                <div :for={{kind, label, required} <- @documents} class="rounded-2xl border border-dashed border-[#172D52]/25 p-4 dark:border-white/20">
+                  <p class="text-sm font-bold text-[#172D52] dark:text-white">
+                    {label}
+                    <span :if={required} class="text-red-600">*</span>
+                    <span :if={!required} class="font-normal text-slate-400">(optional)</span>
+                  </p>
+                  <.live_file_input upload={@uploads[kind]} class="mt-3 block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[#172D52] file:px-4 file:py-2 file:text-sm file:font-bold file:text-white dark:file:bg-[#F2B900] dark:file:text-[#172D52]" />
+
+                  <div :for={entry <- @uploads[kind].entries} class="mt-3 rounded-xl bg-[#F1F0EB] p-3 text-sm dark:bg-[#0B1424]">
+                    <div class="flex items-center justify-between gap-3">
+                      <span class="truncate font-semibold text-[#172D52] dark:text-white">{entry.client_name}</span>
+                      <button type="button" phx-click="cancel-upload" phx-value-ref={entry.ref} phx-value-kind={kind} class="text-xs font-bold text-red-600" aria-label={"Remove #{entry.client_name}"}>
+                        Remove
+                      </button>
+                    </div>
+                    <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-[#172D52]/10 dark:bg-white/10">
+                      <div class="h-full rounded-full bg-[#F2B900] transition-all" style={"width: #{entry.progress}%"}></div>
+                    </div>
+                    <p :for={err <- upload_errors(@uploads[kind], entry)} class="mt-2 text-xs font-semibold text-red-600">{upload_error_text(err)}</p>
+                  </div>
+                  <p :for={err <- upload_errors(@uploads[kind])} class="mt-2 text-xs font-semibold text-red-600">{upload_error_text(err)}</p>
+                </div>
+              </div>
+              <p :if={@doc_error} class="mt-4 text-sm font-semibold text-red-600">{@doc_error}</p>
+            </div>
+
+            <%!-- 5. REVIEW --%>
+            <div class={[@step != 5 && "hidden"]}>
+              <h2 class="text-xl font-extrabold text-[#172D52] dark:text-white">Check and submit</h2>
+              <dl class="mt-5 divide-y divide-[#172D52]/10 rounded-2xl border border-[#172D52]/10 text-sm dark:divide-white/10 dark:border-white/10">
+                <div class="grid gap-1 p-4 sm:grid-cols-3"><dt class="font-bold text-[#172D52] dark:text-white">Programme</dt><dd class="sm:col-span-2 text-slate-600 dark:text-slate-300">{programme_name(@form[:programme].value)}</dd></div>
+                <div class="grid gap-1 p-4 sm:grid-cols-3"><dt class="font-bold text-[#172D52] dark:text-white">Name</dt><dd class="sm:col-span-2 text-slate-600 dark:text-slate-300">{@form[:first_name].value} {@form[:last_name].value}</dd></div>
+                <div class="grid gap-1 p-4 sm:grid-cols-3"><dt class="font-bold text-[#172D52] dark:text-white">Contact</dt><dd class="sm:col-span-2 text-slate-600 dark:text-slate-300">{@form[:phone].value} · {@form[:email].value}</dd></div>
+                <div class="grid gap-1 p-4 sm:grid-cols-3"><dt class="font-bold text-[#172D52] dark:text-white">Documents</dt><dd class="sm:col-span-2 text-slate-600 dark:text-slate-300">{Enum.sum(for {k, _, _} <- @documents, do: length(@uploads[k].entries))} file(s) attached</dd></div>
+              </dl>
+              <div class="mt-5">
+                <.input field={@form[:declaration]} type="checkbox" label="I confirm the information and documents I have provided are true and complete." />
+              </div>
+            </div>
+
+            <div class="mt-8 flex items-center justify-between gap-3">
+              <button :if={@step > 1} type="button" phx-click="back" class="rounded-xl border border-[#172D52]/20 px-5 py-3 text-sm font-bold text-[#172D52] transition hover:bg-[#172D52]/5 dark:border-white/20 dark:text-white dark:hover:bg-white/10">
+                Back
+              </button>
+              <span :if={@step == 1}></span>
+              <button type="submit" phx-disable-with="Please wait..." class="inline-flex items-center gap-2 rounded-xl bg-[#F2B900] px-6 py-3.5 text-sm font-bold text-[#172D52] shadow-lg shadow-[#F2B900]/25 transition hover:-translate-y-0.5">
+                {if @step == 5, do: "Submit application", else: "Continue"}
+                <.icon name="hero-arrow-right" class="size-4" />
+              </button>
+            </div>
+          </.form>
+        </div>
+      </div>
+    </section>
+  </div>
+</Layouts.unauth_app>

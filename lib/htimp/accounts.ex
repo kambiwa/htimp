@@ -63,21 +63,33 @@ defmodule Htimp.Accounts do
   ## User registration
 
   @doc """
-  Registers a user.
+  Registers a user with an email and password.
 
   ## Examples
 
-      iex> register_user(%{field: value})
+      iex> register_user(%{email: email, password: password, password_confirmation: password})
       {:ok, %User{}}
 
-      iex> register_user(%{field: bad_value})
+      iex> register_user(%{email: "bad"})
       {:error, %Ecto.Changeset{}}
 
   """
   def register_user(attrs) do
     %User{}
     |> User.email_changeset(attrs)
+    |> User.password_changeset(attrs)
     |> Repo.insert()
+  end
+
+  @doc """
+  Returns an `%Ecto.Changeset{}` for the registration form.
+
+  It does not hash the password or check the database for a taken email.
+  """
+  def change_user_registration(%User{} = user, attrs \\ %{}) do
+    user
+    |> User.email_changeset(attrs, validate_unique: false)
+    |> User.password_changeset(attrs, hash_password: false)
   end
 
   ## Settings
@@ -188,51 +200,6 @@ defmodule Htimp.Accounts do
     Repo.one(query)
   end
 
-  @doc """
-  Gets the user with the given magic link token.
-  """
-  def get_user_by_magic_link_token(token) do
-    with {:ok, query} <- UserToken.verify_magic_link_token_query(token),
-         {user, _token} <- Repo.one(query) do
-      user
-    else
-      _ -> nil
-    end
-  end
-
-  def register_user(attrs) do
-  %User{}
-  |> User.email_changeset(attrs)
-  |> User.password_changeset(attrs)
-  |> Repo.insert()
-end
-
-def change_user_registration(%User{} = user, attrs \\ %{}) do
-  user
-  |> User.email_changeset(attrs, validate_unique: false)
-  |> User.password_changeset(attrs, hash_password: false)
-end
-
-  @doc """
-  Logs the user in by magic link.
-
-  There are three cases to consider:
-
-  1. The user has already confirmed their email. They are logged in
-     and the magic link is expired.
-
-  2. The user has not confirmed their email and no password is set.
-     In this case, the user gets confirmed, logged in, and all tokens -
-     including session ones - are expired. In theory, no other tokens
-     exist but we delete all of them for best security practices.
-
-  3. The user has not confirmed their email but a password is set.
-     This cannot happen in the default implementation but may be the
-     source of security pitfalls. See the "Mixing magic link and password registration" section of
-     `mix help phx.gen.auth`.
-  """
-  
-
   @doc ~S"""
   Delivers the update email instructions to the given user.
 
@@ -248,16 +215,6 @@ end
 
     Repo.insert!(user_token)
     UserNotifier.deliver_update_email_instructions(user, update_email_url_fun.(encoded_token))
-  end
-
-  @doc """
-  Delivers the magic link login instructions to the given user.
-  """
-  def deliver_login_instructions(%User{} = user, magic_link_url_fun)
-      when is_function(magic_link_url_fun, 1) do
-    {encoded_token, user_token} = UserToken.build_email_token(user, "login")
-    Repo.insert!(user_token)
-    UserNotifier.deliver_login_instructions(user, magic_link_url_fun.(encoded_token))
   end
 
   @doc """
