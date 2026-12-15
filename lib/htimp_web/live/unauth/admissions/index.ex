@@ -1,11 +1,11 @@
 defmodule HtimpWeb.Unauth.Admissions.Index do
   use HtimpWeb, :live_view
 
-  alias Htimp.Admissions
+  alias Htimp.Context.Admissions
 
   @steps [{1, "Programme"}, {2, "About you"}, {3, "Education"}, {4, "Documents"}, {5, "Review"}]
 
-  # kind => label. `supporting` is optional.
+  # {kind, label, required?}. `supporting` is optional.
   @documents [
     {:id_document, "National Registration Card or passport", true},
     {:results, "Grade 12 certificate or statement of results", true},
@@ -16,7 +16,8 @@ defmodule HtimpWeb.Unauth.Admissions.Index do
 
   @impl true
   def mount(params, _session, socket) do
-    programme = if valid_programme?(params["programme"]), do: params["programme"]
+    programmes = Admissions.programmes()
+    programme = if valid_programme?(programmes, params["programme"]), do: params["programme"]
     attrs = if programme, do: %{"programme" => programme}, else: %{}
 
     socket =
@@ -31,7 +32,8 @@ defmodule HtimpWeb.Unauth.Admissions.Index do
        page_title: "Admissions",
        steps: @steps,
        documents: @documents,
-       programmes: Admissions.programmes(),
+       programme_name: Enum.map(programmes, & &1.name),
+       programmes: programmes,
        step: 1,
        attrs: attrs,
        doc_error: nil,
@@ -43,6 +45,7 @@ defmodule HtimpWeb.Unauth.Admissions.Index do
   @impl true
   def handle_event("validate", %{"applicant" => params}, socket) do
     attrs = Map.merge(socket.assigns.attrs, params)
+
     {:noreply, socket |> assign(attrs: attrs, doc_error: nil) |> assign_form(socket.assigns.step, false)}
   end
 
@@ -55,9 +58,8 @@ defmodule HtimpWeb.Unauth.Admissions.Index do
     handle_event(event, params, socket)
   end
 
-  def handle_event("next", %{"applicant" => params}, socket) do
-    attrs = Map.merge(socket.assigns.attrs, params)
-    socket = assign(socket, attrs: attrs)
+  def handle_event("next", params, socket) do
+    socket = merge_attrs(socket, params)
     step = socket.assigns.step
 
     case step_error(socket, step) do
@@ -84,15 +86,19 @@ defmodule HtimpWeb.Unauth.Admissions.Index do
     end
   end
 
-  def handle_event("submit", %{"applicant" => params}, socket) do
-    attrs = Map.merge(socket.assigns.attrs, params)
-    socket = assign(socket, attrs: attrs)
+  def handle_event("submit", params, socket) do
+    socket = merge_attrs(socket, params)
 
     # Walk the steps in order and stop at the first one that is not complete.
     case Enum.find(1..5, fn s -> step_error(socket, s) != nil end) do
-      nil -> save(socket, attrs)
+      nil -> save(socket, socket.assigns.attrs)
       s -> {:noreply, socket |> assign(step: s) |> flag(s)}
     end
+  end
+
+  # Steps 4 and 5 may not post any "applicant" fields, so don't require the key.
+  defp merge_attrs(socket, params) do
+    assign(socket, attrs: Map.merge(socket.assigns.attrs, Map.get(params, "applicant", %{})))
   end
 
   defp flag(socket, s) do
@@ -123,13 +129,19 @@ defmodule HtimpWeb.Unauth.Admissions.Index do
         {:noreply, assign(socket, submitted: applicant)}
 
       {:error, changeset} ->
-        {:noreply, assign(socket, form: to_form(%{changeset | action: :validate}))}
+        {:noreply, assign(socket, form: to_form(%{changeset | action: :validate}, as: :applicant))}
     end
   end
 
   # nil when the step is complete, :form when the form has errors, or a message.
-  defp step_error(socket, step) when step in [1, 2, 3, 5] do
-    if Admissions.change_applicant(socket.assigns.attrs, step).valid?, do: nil, else: :form
+  defp step_error(socket, 1) do
+    if valid_programme?(socket.assigns.programmes, socket.assigns.attrs["programme"]),
+      do: nil,
+      else: :form
+  end
+
+  defp step_error(socket, step) when step in [2, 3, 5] do
+    if Admissions.change_applicant_step(socket.assigns.attrs, step).valid?, do: nil, else: :form
   end
 
   defp step_error(socket, 4) do
@@ -152,15 +164,19 @@ defmodule HtimpWeb.Unauth.Admissions.Index do
   end
 
   defp assign_form(socket, step, show_errors?) do
-    changeset = Admissions.change_applicant(socket.assigns.attrs, step)
+    changeset = Admissions.change_applicant_step(socket.assigns.attrs, step)
     changeset = if show_errors?, do: %{changeset | action: :validate}, else: changeset
     assign(socket, form: to_form(changeset, as: :applicant))
   end
 
-  defp valid_programme?(id), do: id in Enum.map(Admissions.programmes(), & &1.id)
+  # defp valid_programme?(programmes, code),
+  #   do: Enum.any?(programmes, fn {_name, c} -> c == code end)
+
+  defp valid_programme?(programmes, code),
+     do: Enum.any?(programmes, &(&1.id == code))
 
   def abridged?(form), do: form[:programme].value == "abridged"
-  def programme_name(id), do: Htimp.Admissions.Applicant.programme_name(id)
+  def programme_name(id), do: Htimp.Admissions.Applicant.programme_name(Admissions.programmes(), id)
   def upload_error_text(:too_large), do: "File is larger than 5 MB"
   def upload_error_text(:not_accepted), do: "Use a PDF, JPG or PNG file"
   def upload_error_text(:too_many_files), do: "Only one file per document"

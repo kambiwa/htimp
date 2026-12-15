@@ -16,9 +16,9 @@
           Enter the reference number you received when you applied, and the email address you used.
         </p>
         <.form for={@form} id="track-form" phx-submit="lookup" class="mt-6">
-          <.input field={@form[:reference]} label="Reference number" placeholder="LCNM-XXXXXXXX" autocomplete="off" />
+          <.input field={@form[:reference]} label="Reference number" placeholder="HTIMP-XXXXXXXX" autocomplete="off" />
           <.input field={@form[:email]} type="email" label="Email address" autocomplete="email" />
-          <p :if={@not_found} class="mb-4 text-sm font-semibold text-red-600">
+          <p :if={@not_found} id="track-not-found" class="mb-4 text-sm font-semibold text-red-600">
             We could not find an application with those details. Check the reference and email and try again.
           </p>
           <button type="submit" phx-disable-with="Searching..." class="inline-flex items-center gap-2 rounded-xl bg-[#F2B900] px-6 py-3.5 text-sm font-bold text-[#172D52] shadow-lg shadow-[#F2B900]/25 transition hover:-translate-y-0.5">
@@ -31,7 +31,7 @@
       </div>
 
       <%!-- RESULT --%>
-      <div :if={@applicant} class="lw-rise rounded-3xl border border-[#172D52]/10 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-[#111E35] sm:p-8">
+      <div :if={@applicant} id="track-result" class="lw-rise rounded-3xl border border-[#172D52]/10 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-[#111E35] sm:p-8">
         <p class="font-mono text-sm font-black tracking-widest text-[#8A6A00] dark:text-[#F2B900]">{@applicant.reference}</p>
         <h2 class="mt-2 text-2xl font-extrabold text-[#172D52] dark:text-white">
           {@applicant.first_name} {@applicant.last_name}

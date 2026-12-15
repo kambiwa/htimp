@@ -1,7 +1,8 @@
 defmodule HtimpWeb.Unauth.Admissions.Track do
   use HtimpWeb, :live_view
 
-  alias Htimp.Admissions
+  alias Htimp.Admissions.Applicant
+  alias Htimp.Context.Admissions
 
   # The stages an application moves through. `more_info_needed` and the two
   # outcomes are shown separately below the timeline.
@@ -53,5 +54,5 @@ defmodule HtimpWeb.Unauth.Admissions.Track do
   def stage_index(_decided), do: 2
 
   def status_label(status), do: Admissions.status_label(status)
-  def programme_name(id), do: Htimp.Admissions.Applicant.programme_name(id)
+  def programme_name(id), do: Applicant.programme_name(Admissions.programmes(), id)
 end
