@@ -45,7 +45,8 @@ defmodule HtimpWeb.UserLive.LoginTest do
 
   describe "user login - password" do
     test "redirects if user logs in with valid credentials", %{conn: conn} do
-      user = user_fixture() |> set_password()
+      {:ok, user} =
+        Htimp.Accounts.register_user(valid_user_attributes(password: valid_user_password()))
 
       {:ok, lv, _html} = live(conn, ~p"/users/log-in")
 
@@ -56,7 +57,7 @@ defmodule HtimpWeb.UserLive.LoginTest do
 
       conn = submit_form(form, conn)
 
-      assert redirected_to(conn) == ~p"/"
+      assert redirected_to(conn) == ~p"/admin/dashboard"
     end
 
     test "redirects to login page with a flash error if credentials are invalid", %{

@@ -13,11 +13,14 @@ defmodule HtimpWeb.UserLive.RegistrationTest do
     end
 
     test "redirects if already logged in", %{conn: conn} do
+      {:ok, user} =
+        Htimp.Accounts.register_user(valid_user_attributes(password: valid_user_password()))
+
       result =
         conn
-        |> log_in_user(user_fixture())
+        |> log_in_user(user)
         |> live(~p"/users/register")
-        |> follow_redirect(conn, ~p"/")
+        |> follow_redirect(conn, ~p"/admin/dashboard")
 
       assert {:ok, _conn} = result
     end
