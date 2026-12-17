@@ -1,7 +1,7 @@
 defmodule HtimpWeb.Admin.Admissions.Index do
   use HtimpWeb, :live_view
 
-  alias Htimp.Admissions
+  alias Htimp.Context.Admissions
   alias HtimpWeb.AdmissionsStaff
 
   @impl true
@@ -11,10 +11,14 @@ defmodule HtimpWeb.Admin.Admissions.Index do
        socket
        |> assign(
          page_title: "Applications",
+         user_name: socket.assigns.current_scope.user.email,
+         user_role: "Admissions staff",
          status_filter: "",
+         filter_form: to_form(%{"status" => ""}, as: :filter),
          statuses: Admissions.statuses(),
          selected: nil,
-         review_form: nil
+         review_form: nil,
+         application_count: 0
        )
        |> load()}
     else
@@ -26,8 +30,16 @@ defmodule HtimpWeb.Admin.Admissions.Index do
   end
 
   @impl true
-  def handle_event("filter", %{"status" => status}, socket) do
-    {:noreply, socket |> assign(status_filter: status, selected: nil, review_form: nil) |> load()}
+  def handle_event("filter", %{"filter" => %{"status" => status}}, socket) do
+    {:noreply,
+     socket
+     |> assign(
+       status_filter: status,
+       filter_form: to_form(%{"status" => status}, as: :filter),
+       selected: nil,
+       review_form: nil
+     )
+     |> load()}
   end
 
   def handle_event("select", %{"id" => id}, socket) do
@@ -40,10 +52,18 @@ defmodule HtimpWeb.Admin.Admissions.Index do
      )}
   end
 
-  def handle_event("save_review", %{"review" => params}, %{assigns: %{selected: selected}} = socket)
+  def handle_event(
+        "save_review",
+        %{"review" => params},
+        %{assigns: %{selected: selected}} = socket
+      )
       when not is_nil(selected) do
-    case Admissions.update_review(selected, params) do
+    reviewer_id = socket.assigns.current_scope.user.id
+
+    case Admissions.update_review(selected, params, reviewer_id) do
       {:ok, applicant} ->
+        applicant = Admissions.get_applicant!(applicant.id)
+
         {:noreply,
          socket
          |> put_flash(:info, "Application #{applicant.reference} updated.")
@@ -59,11 +79,14 @@ defmodule HtimpWeb.Admin.Admissions.Index do
   end
 
   defp load(socket) do
-    assign(socket, applicants: Admissions.list_applicants(socket.assigns.status_filter))
+    applicants = Admissions.list_applicants(socket.assigns.status_filter)
+
+    socket
+    |> assign(application_count: length(applicants))
+    |> stream(:applicants, applicants, reset: true)
   end
 
   def status_label(status), do: Admissions.status_label(status)
-  def programme_name(id), do: Htimp.Admissions.Applicant.programme_name(id)
 
   def status_class("submitted"), do: "bg-slate-100 text-slate-700"
   def status_class("under_review"), do: "bg-blue-100 text-blue-800"

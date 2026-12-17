@@ -55,6 +55,13 @@ config :htimp, HtimpWeb.Endpoint,
 # Enable dev routes for dashboard and mailbox
 config :htimp, dev_routes: true
 
+# Permit the seeded development administrators to review admissions.
+config :htimp, :admissions_staff_emails, [
+  "superadmin@htimp.example.test",
+  "admin@htimp.example.test",
+  "admissions@htimp.example.test"
+]
+
 # Do not include metadata nor timestamps in development logs
 config :logger, :default_formatter, format: "[$level] $message\n"
 

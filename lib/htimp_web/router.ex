@@ -20,9 +20,18 @@ defmodule HtimpWeb.Router do
   scope "/", HtimpWeb do
     pipe_through :browser
 
-    live "/", Unauth.Home.Index, :home
-    live "/programmes", Unauth.Programs.Index, :index
-    live "/admissions", Unauth.Admissions.Index, :index
+    live_session :current_user,
+      on_mount: [{HtimpWeb.UserAuth, :mount_current_scope}] do
+      live "/", Unauth.Home.Index, :home
+      live "/programmes", Unauth.Programs.Index, :index
+      live "/admissions", Unauth.Admissions.Index, :index
+      live "/users/register", UserLive.Registration, :new
+      live "/users/log-in", UserLive.Login, :new
+      live "/admissions/track", Unauth.Admissions.Track, :index
+    end
+
+    post "/users/log-in", UserSessionController, :create
+    delete "/users/log-out", UserSessionController, :delete
   end
 
   # Other scopes may use custom stacks.
@@ -49,31 +58,18 @@ defmodule HtimpWeb.Router do
 
   ## Authentication routes
 
-  scope "/admin", HtimpWeb do
+  scope "/", HtimpWeb do
     pipe_through [:browser, :require_authenticated_user]
 
     live_session :require_authenticated_user,
       on_mount: [{HtimpWeb.UserAuth, :require_authenticated}] do
-      live "/dashboard", Admin.Dashboard.Index, :index
+      live "/admin/dashboard", Admin.Dashboard.Index, :index
+      live "/admin/admissions", Admin.Admissions.Index, :index
+      live "/admin/users", Admin.Users.Index, :index
       live "/users/settings", UserLive.Settings, :edit
       live "/users/settings/confirm-email/:token", UserLive.Settings, :confirm_email
     end
 
     post "/users/update-password", UserSessionController, :update_password
   end
-
-  scope "/", HtimpWeb do
-      pipe_through [:browser]
-
-      live_session :current_user,
-        on_mount: [{HtimpWeb.UserAuth, :mount_current_scope}] do
-        live "/", Unauth.Home.Index, :home
-        live "/users/register", UserLive.Registration, :new
-        live "/users/log-in", UserLive.Login, :new
-        live "/admissions/track", Unauth.Admissions.Track, :index
-      end
-
-      post "/users/log-in", UserSessionController, :create
-      delete "/users/log-out", UserSessionController, :delete
-    end
 end

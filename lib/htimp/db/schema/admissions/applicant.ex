@@ -16,6 +16,8 @@ defmodule Htimp.Admissions.Applicant do
     field :address, :string
     field :qualifications, :map, default: %{}
     field :status, :string, default: "submitted"
+    field :reviewed_by_id, :id
+    field :reviewed_at, :utc_datetime
     field :submitted_at, :utc_datetime
     field :decision_notes, :string
 
@@ -42,6 +44,17 @@ defmodule Htimp.Admissions.Applicant do
     |> cast(attrs, form_fields())
     |> validate_required([:first_name, :last_name, :email])
     |> validate_required([:institution_id, :programme_id, :reference_no])
+  end
+
+  def review_changeset(applicant, attrs) do
+    applicant
+    |> cast(attrs, [:status, :decision_notes])
+    |> validate_required([:status])
+    |> validate_inclusion(:status, statuses())
+  end
+
+  def statuses do
+    ~w(submitted under_review more_info_needed offered not_successful)
   end
 
   def step_changeset(applicant, attrs, step) when is_integer(step) do

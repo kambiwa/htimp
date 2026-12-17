@@ -30,10 +30,48 @@ defmodule Htimp.Context.Admissions do
   ## Applicants
 
   @doc """
-  Returns the list of applicants.
+  Returns applications, optionally filtered by status.
   """
-  def list_applicants do
-    Repo.all(Applicant)
+  def list_applicants(status_filter \\ "") when is_binary(status_filter) do
+    query =
+      from applicant in Applicant,
+        left_join: programme in Programme,
+        on: programme.id == applicant.programme_id,
+        order_by: [desc: applicant.inserted_at],
+        select: %{applicant | programme: programme.name, reference: applicant.reference_no}
+
+    query =
+      if status_filter == "" do
+        query
+      else
+        where(query, [applicant, _programme], applicant.status == ^status_filter)
+      end
+
+    Repo.all(query)
+  end
+
+  def get_applicant!(id) do
+    Repo.one!(
+      from applicant in Applicant,
+        left_join: programme in Programme,
+        on: programme.id == applicant.programme_id,
+        where: applicant.id == ^id,
+        select: %{applicant | programme: programme.name, reference: applicant.reference_no}
+    )
+  end
+
+  def statuses, do: Applicant.statuses()
+
+  def change_review(%Applicant{} = applicant, attrs \\ %{}) do
+    Applicant.review_changeset(applicant, attrs)
+  end
+
+  def update_review(%Applicant{} = applicant, attrs, reviewer_id) do
+    applicant
+    |> Applicant.review_changeset(attrs)
+    |> Ecto.Changeset.put_change(:reviewed_by_id, reviewer_id)
+    |> Ecto.Changeset.put_change(:reviewed_at, DateTime.utc_now(:second))
+    |> Repo.update()
   end
 
   @doc """
@@ -126,6 +164,22 @@ defmodule Htimp.Context.Admissions do
   end
 
   def get_for_tracking(_reference, _email), do: nil
+
+  def document_path(%Applicant{} = applicant, kind)
+      when kind in ~w(id_document results supporting) do
+    case get_in(applicant.qualifications || %{}, ["documents", kind]) do
+      relative_path when is_binary(relative_path) and relative_path != "" ->
+        if Path.type(relative_path) == :relative and
+             Enum.all?(Path.split(relative_path), &(&1 not in [".", ".."])) do
+          Path.expand(relative_path, uploads_root())
+        end
+
+      _ ->
+        nil
+    end
+  end
+
+  def document_path(_applicant, _kind), do: nil
 
   def status_label(status), do: Map.get(@tracking_status_labels, status, "Status unavailable")
 

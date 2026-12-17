@@ -1,7 +1,7 @@
 defmodule HtimpWeb.AdmissionFileController do
   use HtimpWeb, :controller
 
-  alias Htimp.Admissions
+  alias Htimp.Context.Admissions
   alias HtimpWeb.AdmissionsStaff
 
   @kinds ~w(id_document results supporting)
