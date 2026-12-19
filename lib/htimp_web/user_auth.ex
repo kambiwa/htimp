@@ -5,7 +5,8 @@ defmodule HtimpWeb.UserAuth do
   import Phoenix.Controller
 
   alias Htimp.Accounts
-  alias Htimp.Accounts.Scope
+  alias Htimp.Accounts.{Scope, User}
+  alias Htimp.Finance
 
   # Make the remember me cookie valid for 14 days. This should match
   # the session validity setting in UserToken.
@@ -35,10 +36,11 @@ defmodule HtimpWeb.UserAuth do
   def log_in_user(conn, user, params \\ %{}) do
     user_return_to = get_session(conn, :user_return_to)
 
+    conn = create_or_extend_session(conn, user, params)
+
     conn
-    |> create_or_extend_session(user, params)
     |> delete_session(:user_return_to)
-    |> redirect(to: user_return_to || signed_in_path(conn))
+    |> redirect(to: user_return_to || signed_in_path(user))
   end
 
   @doc """
@@ -257,7 +259,16 @@ defmodule HtimpWeb.UserAuth do
     end)
   end
 
-  @doc "Returns the path to redirect to after log in."
+  @doc "Returns the appropriate portal path to redirect to after log in."
+  def signed_in_path(%User{} = user) do
+    if Finance.student_account?(Scope.for_user(user)),
+      do: ~p"/student/dashboard",
+      else: ~p"/admin/dashboard"
+  end
+
+  def signed_in_path(%{assigns: %{current_scope: %{user: %User{} = user}}}),
+    do: signed_in_path(user)
+
   def signed_in_path(_), do: ~p"/admin/dashboard"
 
   @doc """

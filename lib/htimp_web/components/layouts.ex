@@ -385,8 +385,7 @@ defmodule HtimpWeb.Layouts do
             method="delete"
             class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-white/75 transition hover:bg-white/10 hover:text-white"
           >
-            <.icon name="hero-arrow-left-on-rectangle" class="size-5" />
-            Sign out
+            <.icon name="hero-arrow-left-on-rectangle" class="size-5" /> Sign out
           </.link>
           <p class="mt-3 px-3 text-[0.65rem] text-white/35">
             © {Date.utc_today().year} HTIMP
@@ -408,7 +407,9 @@ defmodule HtimpWeb.Layouts do
             <p class="hidden text-[0.65rem] font-bold uppercase tracking-[0.16em] text-[#8A6A00] dark:text-[#F2B900] sm:block">
               Institutional Portal
             </p>
-            <h1 class="truncate text-lg font-bold text-[#172D52] dark:text-slate-100">{@page_title}</h1>
+            <h1 class="truncate text-lg font-bold text-[#172D52] dark:text-slate-100">
+              {@page_title}
+            </h1>
           </div>
 
           <.theme_toggle />
@@ -428,7 +429,9 @@ defmodule HtimpWeb.Layouts do
               {user_initials(@user_name)}
             </div>
             <div class="hidden min-w-0 sm:block">
-              <p class="max-w-40 truncate text-sm font-bold text-[#172D52] dark:text-slate-100">{@user_name}</p>
+              <p class="max-w-40 truncate text-sm font-bold text-[#172D52] dark:text-slate-100">
+                {@user_name}
+              </p>
               <p class="max-w-40 truncate text-xs text-slate-500 dark:text-slate-400">{@user_role}</p>
             </div>
           </.link>
@@ -452,51 +455,218 @@ defmodule HtimpWeb.Layouts do
     """
   end
 
-
-
-
   # ---------------------------------------------------------------------------
   # AUTHENTICATION / SIMPLE PHOENIX LAYOUT
   # ---------------------------------------------------------------------------
 
   attr :flash, :map, required: true
   attr :current_scope, :map, default: nil
+  attr :student_page, :atom, default: nil
+  attr :student_name, :string, default: "Student"
   slot :inner_block, required: true
 
   def app(assigns) do
     ~H"""
-    <div class="min-h-screen bg-[#F1F0EB] dark:bg-[#0B1424] text-[#343B46] dark:text-slate-200">
-      <header class="border-b border-[#172D52]/10 dark:border-white/10 bg-white dark:bg-[#111E35]">
-        <div class="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <.link navigate="/" class="flex items-center gap-2 font-extrabold text-[#172D52] dark:text-slate-100">
-            <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-[#172D52] dark:bg-[#0F1D36] text-sm font-black text-[#F2B900]">
-              H
-            </span>
-            <span>HTIMP</span>
-          </.link>
-          <nav class="flex items-center gap-3 text-sm font-semibold text-[#172D52]/70 dark:text-slate-300 sm:gap-4" aria-label="Account">
-            <%= if signed_in?(@current_scope) do %>
-              <span class="hidden max-w-48 truncate md:inline">{@current_scope.user.email}</span>
-              <.link navigate="/users/settings" class="hover:text-[#172D52] dark:hover:text-white">Settings</.link>
-              <.link href="/users/log-out" method="delete" class="hover:text-[#172D52] dark:hover:text-white">Log out</.link>
-            <% else %>
-              <.link navigate="/users/register" class="hover:text-[#172D52] dark:hover:text-white">Register</.link>
-              <.link navigate="/users/log-in" class="hover:text-[#172D52] dark:hover:text-white">Log in</.link>
-            <% end %>
-            <.link navigate="/" class="hidden hover:text-[#172D52] dark:hover:text-white sm:inline">Back to website</.link>
+    <%= if @student_page do %>
+      <div class="min-h-screen bg-[#F1F0EB] text-[#343B46] dark:bg-[#0B1424] dark:text-slate-200 lg:flex">
+        <.student_side_nav current_page={@student_page} student_name={@student_name} />
+
+        <div class="flex min-h-screen min-w-0 flex-1 flex-col">
+          <header class="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-[#172D52]/10 bg-white/95 px-4 shadow-sm backdrop-blur dark:border-white/10 dark:bg-[#111E35]/95 sm:px-6">
+            <label
+              for="student-side-nav-toggle"
+              class="flex size-10 cursor-pointer items-center justify-center rounded-lg border border-[#172D52]/10 text-[#172D52] hover:bg-[#172D52]/5 dark:border-white/10 dark:text-slate-100 dark:hover:bg-white/10 lg:hidden"
+              aria-label="Open student navigation"
+            >
+              <.icon name="hero-bars-3" class="size-5" />
+            </label>
+            <div class="min-w-0 flex-1">
+              <p class="hidden text-[0.65rem] font-bold uppercase tracking-[0.16em] text-[#8A6A00] dark:text-[#F2B900] sm:block">
+                Student portal
+              </p>
+              <h1 class="truncate text-lg font-bold text-[#172D52] dark:text-slate-100">
+                {student_page_title(@student_page)}
+              </h1>
+            </div>
             <.theme_toggle />
-          </nav>
+            <.link
+              navigate="/users/settings"
+              class="hidden rounded-lg px-3 py-2 text-sm font-semibold text-[#172D52] transition hover:bg-[#172D52]/5 dark:text-slate-100 dark:hover:bg-white/10 sm:inline-flex"
+            >
+              Account
+            </.link>
+            <.link
+              href="/users/log-out"
+              method="delete"
+              class="rounded-lg px-3 py-2 text-sm font-semibold text-[#172D52] transition hover:bg-[#172D52]/5 dark:text-slate-100 dark:hover:bg-white/10"
+            >
+              Sign out
+            </.link>
+          </header>
+          <main class="flex-1 p-4 sm:p-6 lg:p-8">
+            <.flash_group flash={@flash} />
+            <div class="mx-auto w-full max-w-5xl">
+              {render_slot(@inner_block)}
+            </div>
+          </main>
         </div>
-      </header>
-      <main class="mx-auto flex min-h-[calc(100vh-4rem)] max-w-7xl items-center justify-center px-4 py-10 sm:px-6 lg:px-8">
-        <div class="w-full max-w-lg">
-          <.flash_group flash={@flash} />
-          {render_slot(@inner_block)}
+      </div>
+    <% else %>
+      <div class="min-h-screen bg-[#F1F0EB] text-[#343B46] dark:bg-[#0B1424] dark:text-slate-200">
+        <header class="border-b border-[#172D52]/10 bg-white dark:border-white/10 dark:bg-[#111E35]">
+          <div class="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+            <.link
+              navigate="/"
+              class="flex items-center gap-2 font-extrabold text-[#172D52] dark:text-slate-100"
+            >
+              <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-[#172D52] text-sm font-black text-[#F2B900] dark:bg-[#0F1D36]">
+                H
+              </span>
+              <span>HTIMP</span>
+            </.link>
+            <nav
+              class="flex items-center gap-3 text-sm font-semibold text-[#172D52]/70 dark:text-slate-300 sm:gap-4"
+              aria-label="Account"
+            >
+              <%= if signed_in?(@current_scope) do %>
+                <span class="hidden max-w-48 truncate md:inline">{@current_scope.user.email}</span>
+                <.link navigate="/users/settings" class="hover:text-[#172D52] dark:hover:text-white">
+                  Settings
+                </.link>
+                <.link
+                  href="/users/log-out"
+                  method="delete"
+                  class="hover:text-[#172D52] dark:hover:text-white"
+                >
+                  Log out
+                </.link>
+              <% else %>
+                <.link navigate="/users/register" class="hover:text-[#172D52] dark:hover:text-white">
+                  Register
+                </.link>
+                <.link navigate="/users/log-in" class="hover:text-[#172D52] dark:hover:text-white">
+                  Log in
+                </.link>
+              <% end %>
+              <.link navigate="/" class="hidden hover:text-[#172D52] dark:hover:text-white sm:inline">
+                Back to website
+              </.link>
+              <.theme_toggle />
+            </nav>
+          </div>
+        </header>
+        <main class="mx-auto flex min-h-[calc(100vh-4rem)] max-w-7xl items-center justify-center px-4 py-10 sm:px-6 lg:px-8">
+          <div class="w-full max-w-lg">
+            <.flash_group flash={@flash} />
+            {render_slot(@inner_block)}
+          </div>
+        </main>
+      </div>
+    <% end %>
+    """
+  end
+
+  attr :current_page, :atom, required: true
+  attr :student_name, :string, default: "Student"
+
+  def student_side_nav(assigns) do
+    ~H"""
+    <div class="contents">
+      <input id="student-side-nav-toggle" type="checkbox" class="peer hidden" />
+      <label
+        for="student-side-nav-toggle"
+        class="fixed inset-0 z-40 hidden bg-[#101d32]/50 peer-checked:block lg:hidden"
+        aria-label="Close student navigation"
+      ></label>
+      <aside class="fixed inset-y-0 left-0 z-50 flex w-[17rem] -translate-x-full flex-col bg-[#172D52] text-white transition-transform duration-200 peer-checked:translate-x-0 dark:bg-[#0F1D36] lg:static lg:z-auto lg:translate-x-0">
+        <div class="flex min-h-20 items-center gap-3 border-b border-white/10 px-5">
+          <.link
+            navigate="/"
+            class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-lg font-black text-[#F2B900]"
+          >
+            H
+          </.link>
+          <div class="min-w-0">
+            <p class="truncate text-base font-extrabold">HTIMP</p>
+            <p class="text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-[#F2B900]">
+              Student portal
+            </p>
+          </div>
+          <label
+            for="student-side-nav-toggle"
+            class="ml-auto cursor-pointer rounded p-1 text-white/70 hover:bg-white/10 lg:hidden"
+            aria-label="Close student navigation"
+          >
+            <.icon name="hero-x-mark" class="size-5" />
+          </label>
         </div>
-      </main>
+
+        <div class="border-b border-white/10 px-5 py-4">
+          <p class="text-[0.65rem] font-bold uppercase tracking-[0.16em] text-white/45">
+            Signed in as
+          </p>
+          <p class="mt-1 truncate text-sm font-semibold text-white/90">{@student_name}</p>
+        </div>
+
+        <nav class="flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-label="Student navigation">
+          <.sidebar_link
+            href="/student/dashboard"
+            icon="hero-squares-2x2"
+            label="Dashboard"
+            active={@current_page == :dashboard}
+          />
+          <.sidebar_link
+            href="/student/finance"
+            icon="hero-banknotes"
+            label="Finance"
+            active={@current_page == :finance}
+          />
+          <.sidebar_link
+            href="/student/academics"
+            icon="hero-academic-cap"
+            label="Academics"
+            active={@current_page == :academics}
+          />
+          <.sidebar_link
+            href="/student/resources"
+            icon="hero-book-open"
+            label="Resources"
+            active={@current_page == :resources}
+          />
+          <.sidebar_link
+            href="/student/Announcements"
+            icon="hero-megaphone"
+            label="Announcements"
+            active={@current_page == :announcements}
+          />
+          <.sidebar_link
+            href="/users/settings"
+            icon="hero-cog-6-tooth"
+            label="Settings"
+            active={@current_page == :settings}
+          />
+        </nav>
+
+        <div class="border-t border-white/10 p-4">
+          <.link
+            navigate="/"
+            class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-white/70 transition hover:bg-white/10 hover:text-white"
+          >
+            <.icon name="hero-arrow-left" class="size-5" /> Back to website
+          </.link>
+          <p class="mt-3 px-3 text-[0.65rem] text-white/35">© {Date.utc_today().year} HTIMP</p>
+        </div>
+      </aside>
     </div>
     """
   end
+
+  defp student_page_title(:finance), do: "Finance"
+  defp student_page_title(:dashboard), do: "Student dashboard"
+  defp student_page_title(:academics), do: "Academics"
+  defp student_page_title(:resources), do: "Resources"
+  defp student_page_title(:announcements), do: "Announcements"
+  defp student_page_title(:settings), do: "Student settings"
 
   # ---------------------------------------------------------------------------
   # THEME TOGGLE
@@ -556,7 +726,11 @@ defmodule HtimpWeb.Layouts do
 
   def flash_group(assigns) do
     ~H"""
-    <div id={@id} aria-live="polite" class="pointer-events-none fixed right-4 top-4 z-[100] flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2">
+    <div
+      id={@id}
+      aria-live="polite"
+      class="pointer-events-none fixed right-4 top-4 z-[100] flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2"
+    >
       <.flash kind={:info} flash={@flash} />
       <.flash kind={:error} flash={@flash} />
       <.flash
@@ -599,7 +773,7 @@ defmodule HtimpWeb.Layouts do
       href={@href}
       class={[
         "whitespace-nowrap text-sm font-semibold transition-colors hover:text-[#8A6A00] dark:hover:text-[#F2B900]",
-        @active && "text-[#8A6A00] dark:text-[#F2B900]" || "text-[#172D52] dark:text-slate-100"
+        (@active && "text-[#8A6A00] dark:text-[#F2B900]") || "text-[#172D52] dark:text-slate-100"
       ]}
       aria-current={@active && "page"}
     >
@@ -633,7 +807,7 @@ defmodule HtimpWeb.Layouts do
       href={@href}
       class={[
         "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition",
-        @active && "bg-[#F2B900] font-bold text-[#172D52] shadow-sm" ||
+        (@active && "bg-[#F2B900] font-bold text-[#172D52] shadow-sm") ||
           "text-white/70 hover:bg-white/10 hover:text-white"
       ]}
       aria-current={@active && "page"}

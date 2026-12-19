@@ -1,0 +1,36 @@
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  student_page={@student_page}
+  student_name={@student_name}
+>
+  <section id={"student-#{@student_page}"} class="space-y-5">
+    <header class="rounded-3xl bg-[#172D52] px-6 py-7 text-white shadow-xl sm:px-8">
+      <p class="text-xs font-bold uppercase tracking-[0.2em] text-[#F2B900]">{@page_eyebrow}</p>
+      <h2 class="mt-2 text-3xl font-extrabold tracking-tight">{@page_title}</h2>
+      <p class="mt-2 max-w-2xl text-sm leading-6 text-white/70">{@page_message}</p>
+    </header>
+
+    <div class="rounded-2xl border border-dashed border-[#172D52]/20 bg-white px-6 py-12 text-center shadow-sm dark:border-white/15 dark:bg-[#111E35]">
+      <span class="mx-auto flex size-14 items-center justify-center rounded-2xl bg-[#F2B900]/15 text-[#8A6A00] dark:text-[#F2B900]">
+        <.icon name="hero-sparkles" class="size-7" />
+      </span>
+      <h3 class="mt-4 text-lg font-extrabold text-[#172D52] dark:text-white">
+        This section is coming soon
+      </h3>
+      <p class="mx-auto mt-2 max-w-lg text-sm leading-6 text-slate-500 dark:text-slate-400">
+        The student portal navigation is ready. This section will be filled in as the student
+        services are added.
+      </p>
+
+      <.link
+        :if={@student_page == :settings}
+        navigate="/users/settings"
+        id="open-account-settings"
+        class="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#F2B900] px-5 py-3 text-sm font-bold text-[#172D52] transition hover:-translate-y-0.5 hover:bg-[#ffca12]"
+      >
+        Manage account profile and password <.icon name="hero-arrow-right" class="size-4" />
+      </.link>
+    </div>
+  </section>
+</Layouts.app>

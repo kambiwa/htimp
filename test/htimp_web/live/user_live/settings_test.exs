@@ -7,11 +7,14 @@ defmodule HtimpWeb.UserLive.SettingsTest do
 
   describe "Settings page" do
     test "renders settings page", %{conn: conn} do
-      {:ok, _lv, html} =
+      {:ok, lv, html} =
         conn
-        |> log_in_user(user_fixture())
+        |> log_in_user(settings_user_fixture())
         |> live(~p"/users/settings")
 
+      assert has_element?(lv, "#profile_form")
+      assert has_element?(lv, "nav[aria-label='Portal navigation']")
+      assert has_element?(lv, "#htimp-sidebar-toggle")
       assert html =~ "Change Email"
       assert html =~ "Save Password"
     end
@@ -24,22 +27,106 @@ defmodule HtimpWeb.UserLive.SettingsTest do
       assert %{"error" => "You must log in to access this page."} = flash
     end
 
-    test "redirects if user is not in sudo mode", %{conn: conn} do
-      {:ok, conn} =
+    test "lets a logged-in user visit settings after sudo mode expires", %{conn: conn} do
+      {:ok, view, _html} =
         conn
-        |> log_in_user(user_fixture(),
-          token_authenticated_at: DateTime.add(DateTime.utc_now(:second), -11, :minute)
+        |> log_in_user(settings_user_fixture(),
+          token_authenticated_at: DateTime.add(DateTime.utc_now(:second), -21, :minute)
         )
         |> live(~p"/users/settings")
-        |> follow_redirect(conn, ~p"/users/log-in")
 
-      assert conn.resp_body =~ "You must re-authenticate to access this page."
+      assert has_element?(view, "#account-settings")
+      assert has_element?(view, "#profile_form")
+    end
+
+    test "returns to settings after reauthentication", %{conn: conn} do
+      user = settings_user_fixture()
+
+      conn =
+        conn
+        |> log_in_user(user,
+          token_authenticated_at: DateTime.add(DateTime.utc_now(:second), -21, :minute)
+        )
+        |> get(~p"/users/settings/reauthenticate")
+
+      assert redirected_to(conn) == ~p"/users/log-in"
+      assert get_session(conn, :user_return_to) == ~p"/users/settings"
+
+      conn =
+        post(conn, ~p"/users/log-in", %{
+          "user" => %{"email" => user.email, "password" => valid_user_password()}
+        })
+
+      assert redirected_to(conn) == ~p"/users/settings"
+    end
+
+    test "requires reauthentication before changing profile details", %{conn: conn} do
+      user = settings_user_fixture()
+
+      {:ok, view, _html} =
+        conn
+        |> log_in_user(user,
+          token_authenticated_at: DateTime.add(DateTime.utc_now(:second), -21, :minute)
+        )
+        |> live(~p"/users/settings")
+
+      assert {:error, {:redirect, %{to: "/users/settings/reauthenticate"}}} =
+               view
+               |> form("#profile_form", %{
+                 "user" => %{
+                   "first_name" => "Taylor",
+                   "last_name" => "Morgan",
+                   "phone_no" => ""
+                 }
+               })
+               |> render_submit()
+
+      assert Accounts.get_user_by_email(user.email).first_name == nil
+    end
+  end
+
+  describe "update profile form" do
+    setup %{conn: conn} do
+      user = settings_user_fixture()
+      %{conn: log_in_user(conn, user), user: user}
+    end
+
+    test "updates the signed-in user's name and phone number", %{conn: conn, user: user} do
+      {:ok, lv, _html} = live(conn, ~p"/users/settings")
+
+      lv
+      |> form("#profile_form", %{
+        "user" => %{
+          "first_name" => "Taylor",
+          "last_name" => "Morgan",
+          "phone_no" => "+260 977 123456"
+        }
+      })
+      |> render_submit()
+
+      updated_user = Accounts.get_user_by_email(user.email)
+      assert updated_user.first_name == "Taylor"
+      assert updated_user.last_name == "Morgan"
+      assert updated_user.phone_no == "+260 977 123456"
+    end
+
+    test "requires a first and last name", %{conn: conn, user: user} do
+      {:ok, lv, _html} = live(conn, ~p"/users/settings")
+
+      lv
+      |> form("#profile_form", %{
+        "user" => %{"first_name" => "", "last_name" => "", "phone_no" => ""}
+      })
+      |> render_submit()
+
+      assert has_element?(lv, "#profile_form .text-error")
+      assert is_nil(Accounts.get_user_by_email(user.email).first_name)
     end
   end
 
   describe "update email form" do
     setup %{conn: conn} do
-      user = user_fixture()
+      user = settings_user_fixture()
       %{conn: log_in_user(conn, user), user: user}
     end
 
@@ -91,7 +178,7 @@ defmodule HtimpWeb.UserLive.SettingsTest do
 
   describe "update password form" do
     setup %{conn: conn} do
-      user = user_fixture()
+      user = settings_user_fixture()
       %{conn: log_in_user(conn, user), user: user}
     end
 
@@ -162,7 +249,7 @@ defmodule HtimpWeb.UserLive.SettingsTest do
 
   describe "confirm email" do
     setup %{conn: conn} do
-      user = user_fixture()
+      user = settings_user_fixture()
       email = unique_user_email()
 
       token =
@@ -208,5 +295,15 @@ defmodule HtimpWeb.UserLive.SettingsTest do
       assert %{"error" => message} = flash
       assert message == "You must log in to access this page."
     end
+  end
+
+  defp settings_user_fixture do
+    password = valid_user_password()
+
+    {:ok, user} =
+      valid_user_attributes(%{password: password, password_confirmation: password})
+      |> Accounts.register_user()
+
+    user
   end
 end

@@ -1,0 +1,171 @@
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  student_page={:finance}
+  student_name={@student_name}
+>
+  <div id="student-fee-clearance" class="space-y-5">
+    <header class="rounded-2xl bg-[#172D52] px-6 py-6 text-white shadow-lg">
+      <p class="text-xs font-bold uppercase tracking-[0.18em] text-[#F2B900]">
+        Student finance
+      </p>
+      <h1 class="mt-2 text-2xl font-extrabold tracking-tight">Fee clearance</h1>
+      <p class="mt-2 text-sm leading-6 text-white/70">
+        Submit proof of payment for a year, semester, term, or named partial installment.
+        Finance will review it and confirm the period as paid-up.
+      </p>
+      <p class="mt-4 text-sm font-semibold text-white/85">
+        Student number: {@student.student_no}
+      </p>
+    </header>
+
+    <section class="rounded-2xl border border-[#172D52]/10 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#111E35] sm:p-6">
+      <div class="mb-5">
+        <h2 class="text-lg font-extrabold text-[#172D52] dark:text-white">Submit proof</h2>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          This records a clearance request only; no payment is collected or processed here.
+        </p>
+      </div>
+
+      <.form
+        for={@proof_form}
+        id="fee-proof-form"
+        phx-change="validate"
+        phx-submit="save"
+      >
+        <.input
+          field={@proof_form[:academic_year_id]}
+          type="select"
+          label="Academic year"
+          options={Enum.map(@years, &{&1.name, to_string(&1.id)})}
+          prompt="Select an academic year"
+          required
+          disabled={@years == []}
+        />
+        <.input
+          field={@proof_form[:period_type]}
+          type="select"
+          label="Fee period"
+          options={[
+            {"Full year", "year"},
+            {"Semester", "semester"},
+            {"Term", "term"},
+            {"Partial / installment", "partial"}
+          ]}
+          required
+        />
+        <.input
+          field={@proof_form[:period_label]}
+          label="Period or installment name"
+          placeholder="e.g. Semester 1, Term 2, Part 1"
+          required
+        />
+
+        <div class="fieldset mb-4">
+          <label for="fee-proof-upload" class="label mb-1">Proof of payment</label>
+          <.live_file_input
+            upload={@uploads.proof}
+            id="fee-proof-upload"
+            class="block w-full rounded-lg border border-[#172D52]/15 bg-white px-3 py-2 text-sm text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-[#172D52] file:px-3 file:py-2 file:text-xs file:font-bold file:text-white dark:border-white/15 dark:bg-[#0B1424] dark:text-slate-200"
+          />
+          <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+            Accepted formats: PDF, JPG or PNG. Maximum size: 5 MB.
+          </p>
+          <%= for entry <- @uploads.proof.entries do %>
+            <p
+              :for={error <- upload_errors(@uploads.proof, entry)}
+              class="mt-1.5 text-sm text-red-700 dark:text-red-300"
+            >
+              {upload_error_text(error)}
+            </p>
+          <% end %>
+          <div
+            :for={entry <- @uploads.proof.entries}
+            class="mt-2 flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-white/[0.03]"
+          >
+            <span class="truncate text-slate-700 dark:text-slate-200">{entry.client_name}</span>
+            <button
+              type="button"
+              phx-click="cancel-upload"
+              phx-value-ref={entry.ref}
+              class="shrink-0 font-semibold text-red-700 hover:underline dark:text-red-300"
+            >
+              Remove
+            </button>
+          </div>
+        </div>
+
+        <button
+          id="submit-fee-proof"
+          type="submit"
+          phx-disable-with="Submitting..."
+          disabled={@years == []}
+          class="w-full rounded-xl bg-[#F2B900] px-5 py-3 text-sm font-bold text-[#172D52] transition hover:bg-[#ffca12] disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          Submit proof for review
+        </button>
+      </.form>
+    </section>
+
+    <section class="overflow-hidden rounded-2xl border border-[#172D52]/10 bg-white shadow-sm dark:border-white/10 dark:bg-[#111E35]">
+      <div class="border-b border-[#172D52]/10 px-5 py-4 dark:border-white/10 sm:px-6">
+        <h2 class="text-lg font-extrabold text-[#172D52] dark:text-white">Your submissions</h2>
+        <p id="student-submission-count" class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          {@submission_count} requests
+        </p>
+      </div>
+      <div
+        id="student-fee-submissions"
+        phx-update="stream"
+        class="divide-y divide-[#172D52]/5 dark:divide-white/5"
+      >
+        <p
+          id="no-student-fee-submissions"
+          class="hidden px-6 py-10 text-center text-sm text-slate-500 only:block dark:text-slate-400"
+        >
+          You have not submitted any proofs yet.
+        </p>
+        <article :for={{id, submission} <- @streams.submissions} id={id} class="px-5 py-4 sm:px-6">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <p class="font-bold text-[#172D52] dark:text-white">
+                {submission.year_name} · {period_type_label(submission.period_type)}: {submission.period_label}
+              </p>
+              <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                Submitted {Calendar.strftime(submission.inserted_at, "%d %b %Y at %H:%M")}
+              </p>
+              <p
+                :if={submission.review_note}
+                class="mt-2 text-sm text-slate-600 dark:text-slate-300"
+              >
+                Finance note: {submission.review_note}
+              </p>
+            </div>
+            <span class={[
+              "w-fit rounded-full px-3 py-1 text-xs font-bold",
+              if(submission.status == "approved",
+                do:
+                  "bg-emerald-100 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200",
+                else:
+                  if(submission.status == "rejected",
+                    do: "bg-red-100 text-red-900 dark:bg-red-950/60 dark:text-red-200",
+                    else: "bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200"
+                  )
+              )
+            ]}>
+              {status_label(submission.status)}
+            </span>
+          </div>
+          <.link
+            href={~p"/finance/proofs/#{submission.id}"}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#8A6A00] hover:underline dark:text-[#F2B900]"
+          >
+            <.icon name="hero-document" class="size-4" /> {submission.proof_filename}
+          </.link>
+        </article>
+      </div>
+    </section>
+  </div>
+</Layouts.app>

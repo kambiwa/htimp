@@ -8,6 +8,12 @@ defmodule HtimpWeb.UserSessionController do
     create(conn, params, "Welcome back!")
   end
 
+  def reauthenticate(conn, _params) do
+    conn
+    |> put_session(:user_return_to, ~p"/users/settings")
+    |> redirect(to: ~p"/users/log-in")
+  end
+
   defp create(conn, %{"user" => user_params}, info) do
     %{"email" => email, "password" => password} = user_params
 

@@ -1,0 +1,164 @@
+<Layouts.admin_app
+  flash={@flash}
+  page_title={@page_title}
+  current_scope={@current_scope}
+  current_page={:finance}
+  user_name={@user_name}
+  user_role={@user_role}
+>
+  <div id="finance-review" class="space-y-6">
+    <header class="flex flex-col gap-5 rounded-3xl bg-[#172D52] px-6 py-7 text-white shadow-xl sm:flex-row sm:items-end sm:justify-between sm:px-8">
+      <div>
+        <p class="text-xs font-bold uppercase tracking-[0.2em] text-[#F2B900]">
+          Proof of payment
+        </p>
+        <h1 class="mt-2 text-3xl font-extrabold tracking-tight">Fee clearance review</h1>
+        <p class="mt-2 max-w-2xl text-sm leading-6 text-white/70">
+          Verify student-submitted POPs and approve clearance for the labeled fee period.
+          This workflow does not collect or process payments.
+        </p>
+      </div>
+      <div class="rounded-xl border border-white/15 bg-white/5 px-5 py-3">
+        <p class="text-xs font-semibold uppercase tracking-wide text-white/60">Showing</p>
+        <p id="finance-submission-count" class="mt-1 text-2xl font-extrabold">
+          {@submission_count}
+        </p>
+      </div>
+    </header>
+
+    <section class="overflow-hidden rounded-2xl border border-[#172D52]/10 bg-white shadow-sm dark:border-white/10 dark:bg-[#111E35]">
+      <div class="flex flex-col gap-4 border-b border-[#172D52]/10 px-5 py-5 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div>
+          <h2 class="text-lg font-extrabold text-[#172D52] dark:text-white">Submissions</h2>
+          <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            Review the uploaded receipt and verify it against institutional records.
+          </p>
+        </div>
+        <.form
+          for={@filter_form}
+          id="finance-filter-form"
+          phx-change="filter"
+          class="w-full sm:max-w-xs"
+        >
+          <.input
+            field={@filter_form[:status]}
+            type="select"
+            label="Submission status"
+            options={[
+              {"Awaiting review", "pending"},
+              {"Approved / paid-up", "approved"},
+              {"Declined", "rejected"}
+            ]}
+          />
+        </.form>
+      </div>
+
+      <div
+        id="finance-submissions"
+        phx-update="stream"
+        class="divide-y divide-[#172D52]/5 dark:divide-white/5"
+      >
+        <p
+          id="no-finance-submissions"
+          class="hidden px-6 py-14 text-center text-sm text-slate-500 only:block dark:text-slate-400"
+        >
+          No submissions in this status.
+        </p>
+        <article
+          :for={{id, submission} <- @streams.submissions}
+          id={id}
+          class="space-y-4 px-5 py-5 sm:px-6"
+        >
+          <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="text-base font-extrabold text-[#172D52] dark:text-white">
+                  {submission.first_name} {submission.last_name}
+                </h3>
+                <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                  {submission.student_no}
+                </span>
+                <span class={[
+                  "rounded-full px-2.5 py-1 text-xs font-bold",
+                  if(submission.status == "pending",
+                    do: "bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200",
+                    else:
+                      if(submission.status == "approved",
+                        do:
+                          "bg-emerald-100 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200",
+                        else: "bg-red-100 text-red-900 dark:bg-red-950/60 dark:text-red-200"
+                      )
+                  )
+                ]}>
+                  {status_label(submission.status)}
+                </span>
+              </div>
+              <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">
+                {submission.academic_year} · {period_type_label(submission.period_type)}:
+                <strong class="ml-1">{submission.period_label}</strong>
+              </p>
+              <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                Submitted {Calendar.strftime(submission.inserted_at, "%d %b %Y at %H:%M")}
+              </p>
+              <p
+                :if={submission.review_note}
+                class="mt-2 text-sm text-slate-600 dark:text-slate-300"
+              >
+                Review note: {submission.review_note}
+              </p>
+            </div>
+
+            <.link
+              href={~p"/finance/proofs/#{submission.id}"}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-[#172D52]/15 px-4 py-2.5 text-sm font-bold text-[#172D52] transition hover:border-[#F2B900] hover:bg-[#F2B900]/10 dark:border-white/15 dark:text-white"
+            >
+              <.icon name="hero-arrow-top-right-on-square" class="size-4" /> View proof
+            </.link>
+          </div>
+
+          <.form
+            :if={submission.status == "pending"}
+            for={review_form(submission.id)}
+            id={"finance-review-form-#{submission.id}"}
+            phx-submit="review"
+            class="rounded-xl bg-slate-50 p-4 dark:bg-white/[0.03]"
+          >
+            <.input
+              field={review_form(submission.id)[:id]}
+              type="hidden"
+              id={"finance-review-id-#{submission.id}"}
+            />
+            <.input
+              field={review_form(submission.id)[:review_note]}
+              type="textarea"
+              label="Review note (required when declining)"
+              rows="2"
+            />
+            <div class="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button
+                id={"decline-proof-#{submission.id}"}
+                type="submit"
+                name="review[status]"
+                value="rejected"
+                class="rounded-lg border border-red-200 px-4 py-2.5 text-sm font-bold text-red-700 transition hover:bg-red-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/40"
+              >
+                Decline proof
+              </button>
+              <button
+                id={"approve-proof-#{submission.id}"}
+                type="submit"
+                name="review[status]"
+                value="approved"
+                class="rounded-lg bg-[#F2B900] px-4 py-2.5 text-sm font-bold text-[#172D52] transition hover:bg-[#ffca12]"
+              >
+                Approve period as paid-up
+              </button>
+            </div>
+          </.form>
+        </article>
+      </div>
+    </section>
+  </div>
+</Layouts.admin_app>

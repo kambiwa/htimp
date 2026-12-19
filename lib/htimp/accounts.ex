@@ -6,7 +6,7 @@ defmodule Htimp.Accounts do
   import Ecto.Query, warn: false
   alias Htimp.Repo
 
-  alias Htimp.Accounts.{User, UserToken, UserNotifier}
+  alias Htimp.Accounts.{Scope, User, UserToken, UserNotifier}
 
   ## Database getters
 
@@ -93,6 +93,22 @@ defmodule Htimp.Accounts do
   end
 
   ## Settings
+
+  @doc """
+  Returns a changeset for updating the signed-in user's profile details.
+  """
+  def change_user_profile(%Scope{user: %User{} = user}, attrs \\ %{}) when is_map(attrs) do
+    User.profile_changeset(user, attrs)
+  end
+
+  @doc """
+  Updates the signed-in user's profile details.
+  """
+  def update_user_profile(%Scope{user: %User{} = user}, attrs) when is_map(attrs) do
+    user
+    |> User.profile_changeset(attrs)
+    |> Repo.update()
+  end
 
   @doc """
   Checks whether the user is in sudo mode.

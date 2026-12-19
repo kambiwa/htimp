@@ -35,17 +35,21 @@ defmodule Htimp.Accounts.User do
     |> validate_email(opts)
   end
 
+  def profile_changeset(user, attrs) do
+    user
+    |> cast(attrs, [:first_name, :last_name, :phone_no])
+    |> validate_profile_fields()
+  end
+
   def management_changeset(user, attrs) do
     user
     |> cast(attrs, [:email, :first_name, :last_name, :phone_no])
-    |> validate_required([:email, :first_name, :last_name])
+    |> validate_profile_fields()
+    |> validate_required([:email])
     |> validate_format(:email, ~r/^[^@,;\s]+@[^@,;\s]+$/,
       message: "must have the @ sign and no spaces"
     )
     |> validate_length(:email, max: 160)
-    |> validate_length(:first_name, max: 100)
-    |> validate_length(:last_name, max: 100)
-    |> validate_length(:phone_no, max: 40)
     |> unsafe_validate_unique(:email, Htimp.Repo)
     |> unique_constraint(:email)
   end
@@ -73,6 +77,14 @@ defmodule Htimp.Accounts.User do
     else
       changeset
     end
+  end
+
+  defp validate_profile_fields(changeset) do
+    changeset
+    |> validate_required([:first_name, :last_name])
+    |> validate_length(:first_name, max: 100)
+    |> validate_length(:last_name, max: 100)
+    |> validate_length(:phone_no, max: 40)
   end
 
   defp validate_email_changed(changeset) do
