@@ -35,6 +35,14 @@ defmodule Htimp.Accounts.User do
     |> validate_email(opts)
   end
 
+  def registration_changeset(user, attrs) do
+    user
+    |> cast(attrs, [:email, :first_name, :last_name, :phone_no])
+    |> validate_email([])
+    |> validate_profile_fields()
+    |> password_changeset(attrs)
+  end
+
   def profile_changeset(user, attrs) do
     user
     |> cast(attrs, [:first_name, :last_name, :phone_no])

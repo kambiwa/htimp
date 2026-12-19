@@ -6,6 +6,8 @@ defmodule Htimp.Context.Admissions do
   import Ecto.Query, warn: false
 
   alias Htimp.Repo
+  alias Htimp.Accounts.User
+  alias Htimp.Accounts.UserNotifier
   alias Htimp.Admissions.Applicant
   alias Htimp.Schema.Programme
 
@@ -24,7 +26,10 @@ defmodule Htimp.Context.Admissions do
     "under_review" => "Under review",
     "more_info_needed" => "More information needed",
     "offered" => "Offer made",
-    "not_successful" => "Not successful"
+    "accepted" => "Offer accepted",
+    "declined" => "Offer declined",
+    "not_successful" => "Not successful",
+    "registered" => "Registered student"
   }
 
   ## Applicants
@@ -66,13 +71,213 @@ defmodule Htimp.Context.Admissions do
     Applicant.review_changeset(applicant, attrs)
   end
 
-  def update_review(%Applicant{} = applicant, attrs, reviewer_id) do
-    applicant
-    |> Applicant.review_changeset(attrs)
-    |> Ecto.Changeset.put_change(:reviewed_by_id, reviewer_id)
-    |> Ecto.Changeset.put_change(:reviewed_at, DateTime.utc_now(:second))
-    |> Repo.update()
+  def update_review(%Applicant{status: status}, _attrs, _reviewer_id)
+      when status in ["accepted", "declined", "registered"] do
+    {:error, :decision_finalized}
   end
+
+  def update_review(%Applicant{} = applicant, attrs, reviewer_id) do
+    changeset =
+      applicant
+      |> Applicant.review_changeset(attrs)
+      |> Ecto.Changeset.put_change(:reviewed_by_id, reviewer_id)
+      |> Ecto.Changeset.put_change(:reviewed_at, DateTime.utc_now(:second))
+
+    if Ecto.Changeset.get_field(changeset, :status) == "offered" do
+      issue_offer(applicant, changeset)
+    else
+      applicant
+      |> Applicant.review_changeset(attrs)
+      |> Ecto.Changeset.put_change(:reviewed_by_id, reviewer_id)
+      |> Ecto.Changeset.put_change(:reviewed_at, DateTime.utc_now(:second))
+      |> Ecto.Changeset.put_change(:offer_response_token_hash, nil)
+      |> Ecto.Changeset.put_change(:offer_expires_at, nil)
+      |> Ecto.Changeset.put_change(:registration_token_hash, nil)
+      |> Ecto.Changeset.put_change(:registration_expires_at, nil)
+      |> Repo.update()
+    end
+  end
+
+  def offer_intakes(%Applicant{institution_id: institution_id}) do
+    Repo.all(
+      from year in "academic_years",
+        where: year.institution_id == ^institution_id,
+        order_by: [desc: year.is_current, desc: year.starts_on],
+        select: %{id: year.id, name: year.name, is_current: year.is_current}
+    )
+  end
+
+  def get_offer_by_token(token) when is_binary(token) do
+    token_hash = token_hash(token)
+    now = DateTime.utc_now(:second)
+
+    Repo.one(
+      from applicant in Applicant,
+        join: programme in Programme,
+        on: programme.id == applicant.programme_id,
+        join: year in "academic_years",
+        on: year.id == applicant.academic_year_id,
+        where:
+          applicant.status == "offered" and applicant.offer_response_token_hash == ^token_hash and
+            applicant.offer_expires_at > ^now,
+        select: %{
+          id: applicant.id,
+          first_name: applicant.first_name,
+          last_name: applicant.last_name,
+          email: applicant.email,
+          reference: applicant.reference_no,
+          programme: programme.name,
+          intake: year.name
+        }
+    )
+  end
+
+  def get_offer_by_token(_token), do: nil
+
+  def respond_to_offer(token, decision) when decision in ["accept", "decline"] do
+    token_hash = token_hash(token)
+    now = DateTime.utc_now(:second)
+
+    Repo.transact(fn ->
+      applicant =
+        Repo.one(
+          from applicant in Applicant,
+            where:
+              applicant.status == "offered" and
+                applicant.offer_response_token_hash == ^token_hash and
+                applicant.offer_expires_at > ^now,
+            lock: "FOR UPDATE"
+        )
+
+      case applicant do
+        %Applicant{} when decision == "accept" ->
+          registration_token = new_action_token()
+
+          changeset =
+            Ecto.Changeset.change(applicant,
+              status: "accepted",
+              offer_response_token_hash: nil,
+              offer_expires_at: nil,
+              registration_token_hash: token_hash(registration_token),
+              registration_expires_at: DateTime.add(now, 7, :day)
+            )
+
+          with {:ok, _applicant} <- Repo.update(changeset) do
+            {:ok, %{decision: :accepted, registration_token: registration_token}}
+          end
+
+        %Applicant{} when decision == "decline" ->
+          changeset =
+            Ecto.Changeset.change(applicant,
+              status: "declined",
+              offer_response_token_hash: nil,
+              offer_expires_at: nil
+            )
+
+          with {:ok, _applicant} <- Repo.update(changeset) do
+            {:ok, %{decision: :declined}}
+          end
+
+        nil ->
+          {:error, :invalid_or_expired_offer}
+      end
+    end)
+  end
+
+  def respond_to_offer(_token, _decision), do: {:error, :invalid_or_expired_offer}
+
+  def student_registration_url(token), do: registration_url(token)
+
+  def send_student_registration_instructions(email, url) do
+    UserNotifier.deliver_student_registration(email, url)
+  end
+
+  def registration_application(token) when is_binary(token) do
+    token_hash = token_hash(token)
+    now = DateTime.utc_now(:second)
+
+    case Repo.one(
+           from applicant in Applicant,
+             join: programme in Programme,
+             on: programme.id == applicant.programme_id,
+             join: year in "academic_years",
+             on: year.id == applicant.academic_year_id,
+             where:
+               applicant.status == "accepted" and
+                 applicant.registration_token_hash == ^token_hash and
+                 applicant.registration_expires_at > ^now,
+             select: %{
+               id: applicant.id,
+               institution_id: applicant.institution_id,
+               academic_year_id: applicant.academic_year_id,
+               programme_id: applicant.programme_id,
+               first_name: applicant.first_name,
+               last_name: applicant.last_name,
+               email: applicant.email,
+               phone_no: applicant.phone_no,
+               nrc_no: applicant.nrc_no,
+               date_of_birth: applicant.date_of_birth,
+               gender: applicant.gender,
+               address: applicant.address,
+               qualifications: applicant.qualifications,
+               reference: applicant.reference_no,
+               programme: programme.name,
+               intake: year.name
+             }
+         ) do
+      nil ->
+        nil
+
+      application ->
+        Map.put(
+          application,
+          :account_exists?,
+          Repo.exists?(from user in User, where: user.email == ^application.email)
+        )
+    end
+  end
+
+  def registration_application(_token), do: nil
+
+  def complete_student_registration(scope, token, attrs \\ %{})
+
+  def complete_student_registration(scope, token, attrs)
+      when is_binary(token) and is_map(attrs) do
+    registration_hash = token_hash(token)
+    now = DateTime.utc_now(:second)
+
+    Repo.transact(fn ->
+      application =
+        Repo.one(
+          from applicant in Applicant,
+            where:
+              applicant.status == "accepted" and
+                applicant.registration_token_hash == ^registration_hash and
+                applicant.registration_expires_at > ^now,
+            lock: "FOR UPDATE"
+        )
+
+      with %Applicant{} <- application,
+           {:ok, user} <- registration_user(scope, application, attrs),
+           {:ok, student} <- provision_student(application, user),
+           {:ok, _application} <-
+             Repo.update(
+               Ecto.Changeset.change(application,
+                 status: "registered",
+                 user_id: user.id,
+                 registration_token_hash: nil,
+                 registration_expires_at: nil
+               )
+             ) do
+        {:ok, student}
+      else
+        nil -> {:error, :invalid_or_expired_registration}
+        {:error, _reason} = error -> error
+      end
+    end)
+  end
+
+  def complete_student_registration(_scope, _token, _attrs), do: {:error, :invalid_registration}
 
   @doc """
   Returns an `%Ecto.Changeset{}` for tracking applicant changes.
@@ -284,6 +489,232 @@ defmodule Htimp.Context.Admissions do
   end
 
   defp duration_label(months), do: "#{months} months"
+
+  defp issue_offer(applicant, changeset) do
+    academic_year_id = Ecto.Changeset.get_field(changeset, :academic_year_id)
+    response_token = new_action_token()
+
+    changeset =
+      changeset
+      |> Ecto.Changeset.put_change(:offer_response_token_hash, token_hash(response_token))
+      |> Ecto.Changeset.put_change(
+        :offer_expires_at,
+        DateTime.add(DateTime.utc_now(:second), 7, :day)
+      )
+
+    with true <- not is_nil(academic_year_id),
+         true <- academic_year_for_institution?(academic_year_id, applicant.institution_id),
+         {:ok, applicant} <- Repo.update(changeset),
+         year_name <- academic_year_name(academic_year_id),
+         url <- offer_response_url(response_token),
+         {:ok, _email} <- UserNotifier.deliver_admission_offer(applicant, year_name, url) do
+      {:ok, get_applicant!(applicant.id)}
+    else
+      false ->
+        {:error,
+         applicant
+         |> Applicant.review_changeset(%{"status" => "offered"})
+         |> Ecto.Changeset.add_error(
+           :academic_year_id,
+           "must be a valid intake for this institution"
+         )}
+
+      {:error, %Ecto.Changeset{} = changeset} ->
+        {:error, changeset}
+
+      {:error, reason} ->
+        {:error, {:offer_email_failed, reason}}
+    end
+  end
+
+  defp academic_year_for_institution?(id, institution_id) do
+    Repo.exists?(
+      from year in "academic_years",
+        where: year.id == ^id and year.institution_id == ^institution_id
+    )
+  end
+
+  defp academic_year_name(id) do
+    Repo.one(from year in "academic_years", where: year.id == ^id, select: year.name)
+  end
+
+  defp offer_response_url(token) do
+    HtimpWeb.Endpoint.url() <>
+      "/admissions/respond?" <> URI.encode_query(%{"token" => token})
+  end
+
+  defp registration_url(token) do
+    HtimpWeb.Endpoint.url() <>
+      "/users/register?" <> URI.encode_query(%{"token" => token})
+  end
+
+  defp new_action_token do
+    :crypto.strong_rand_bytes(32)
+    |> Base.url_encode64(padding: false)
+  end
+
+  defp token_hash(token), do: :crypto.hash(:sha256, token)
+
+  defp registration_user(%{user: %User{} = user}, application, _attrs) do
+    cond do
+      user.status != "active" ->
+        {:error, :inactive_account}
+
+      String.downcase(user.email) != String.downcase(application.email) ->
+        {:error, :account_email_mismatch}
+
+      user.institution_id != application.institution_id ->
+        if is_nil(user.institution_id) do
+          user
+          |> Ecto.Changeset.change(
+            institution_id: application.institution_id,
+            confirmed_at: user.confirmed_at || DateTime.utc_now(:second)
+          )
+          |> Repo.update()
+        else
+          {:error, :institution_mismatch}
+        end
+
+      true ->
+        if is_nil(user.confirmed_at) do
+          user
+          |> Ecto.Changeset.change(confirmed_at: DateTime.utc_now(:second))
+          |> Repo.update()
+        else
+          {:ok, user}
+        end
+    end
+  end
+
+  defp registration_user(_scope, application, attrs) do
+    if Repo.get_by(User, email: application.email) do
+      {:error, :account_exists}
+    else
+      attrs =
+        attrs
+        |> Map.put("email", application.email)
+        |> Map.put("first_name", application.first_name)
+        |> Map.put("last_name", application.last_name)
+        |> Map.put("phone_no", application.phone_no)
+
+      %User{}
+      |> User.registration_changeset(attrs)
+      |> Ecto.Changeset.put_change(:institution_id, application.institution_id)
+      |> Ecto.Changeset.put_change(:confirmed_at, DateTime.utc_now(:second))
+      |> Repo.insert()
+    end
+  end
+
+  defp provision_student(application, user) do
+    cond do
+      application.user_id not in [nil, user.id] ->
+        {:error, :application_already_linked}
+
+      Repo.exists?(from student in "students", where: student.application_id == ^application.id) ->
+        {:error, :student_already_registered}
+
+      true ->
+        with {:ok, user} <- ensure_institution(user, application.institution_id),
+             {:ok, role_id} <- student_role_id(application.institution_id),
+             {:ok, student} <- insert_student(application, user),
+             :ok <- assign_student_role(user.id, role_id),
+             :ok <- insert_enrolment(student.id, application) do
+          {:ok, student}
+        end
+    end
+  end
+
+  defp ensure_institution(%User{institution_id: institution_id} = user, institution_id),
+    do: {:ok, user}
+
+  defp ensure_institution(%User{institution_id: nil} = user, institution_id) do
+    user
+    |> Ecto.Changeset.change(institution_id: institution_id)
+    |> Repo.update()
+  end
+
+  defp ensure_institution(_user, _institution_id), do: {:error, :institution_mismatch}
+
+  defp student_role_id(institution_id) do
+    role_id =
+      Repo.one(
+        from role in "roles",
+          where: role.slug == "student" and role.institution_id == ^institution_id,
+          select: role.id
+      )
+
+    if role_id, do: {:ok, role_id}, else: {:error, :student_role_not_configured}
+  end
+
+  defp insert_student(application, user) do
+    %{rows: [[sequence]]} = Repo.query!("SELECT nextval('student_number_seq')")
+
+    student_no =
+      "HTIMP-#{Date.utc_today().year}-#{String.pad_leading(to_string(sequence), 6, "0")}"
+
+    qualifications = application.qualifications || %{}
+    now = DateTime.utc_now(:second)
+
+    student = %{
+      institution_id: application.institution_id,
+      user_id: user.id,
+      application_id: application.id,
+      student_no: student_no,
+      first_name: application.first_name,
+      last_name: application.last_name,
+      date_of_birth: application.date_of_birth,
+      gender: application.gender,
+      nrc_no: application.nrc_no,
+      phone_no: application.phone_no,
+      address: application.address,
+      next_of_kin: %{
+        "name" => qualifications["next_of_kin_name"],
+        "phone" => qualifications["next_of_kin_phone"]
+      },
+      status: "active",
+      admitted_on: Date.utc_today(),
+      inserted_at: now,
+      updated_at: now
+    }
+
+    case Repo.insert_all("students", [student], returning: [:id, :student_no]) do
+      {1, [inserted]} -> {:ok, inserted}
+      {_count, _rows} -> {:error, :student_creation_failed}
+    end
+  end
+
+  defp assign_student_role(user_id, role_id) do
+    now = DateTime.utc_now(:second)
+
+    Repo.insert_all(
+      "user_roles",
+      [%{user_id: user_id, role_id: role_id, inserted_at: now}],
+      on_conflict: :nothing,
+      conflict_target: [:user_id, :role_id]
+    )
+
+    :ok
+  end
+
+  defp insert_enrolment(student_id, application) do
+    now = DateTime.utc_now(:second)
+
+    case Repo.insert_all("enrolments", [
+           %{
+             student_id: student_id,
+             programme_id: application.programme_id,
+             academic_year_id: application.academic_year_id,
+             year_level: 1,
+             status: "enrolled",
+             enrolled_on: Date.utc_today(),
+             inserted_at: now,
+             updated_at: now
+           }
+         ]) do
+      {1, _} -> :ok
+      {_count, _rows} -> {:error, :enrolment_creation_failed}
+    end
+  end
 
   @doc """
   Returns all programmes, ordered by name.

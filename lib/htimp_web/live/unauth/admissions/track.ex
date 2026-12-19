@@ -9,7 +9,8 @@ defmodule HtimpWeb.Unauth.Admissions.Track do
   @timeline [
     {"submitted", "Received", "We have your application."},
     {"under_review", "Under review", "The admissions office is checking it."},
-    {"decision", "Decision", "You will see the outcome here."}
+    {"decision", "Decision", "Accept an offer to continue."},
+    {"registered", "Student registration", "Your student record and enrolment are ready."}
   ]
 
   @impl true
@@ -27,7 +28,11 @@ defmodule HtimpWeb.Unauth.Admissions.Track do
   end
 
   @impl true
-  def handle_event("lookup", %{"lookup" => %{"reference" => ref, "email" => email} = params}, socket) do
+  def handle_event(
+        "lookup",
+        %{"lookup" => %{"reference" => ref, "email" => email} = params},
+        socket
+      ) do
     applicant = Admissions.get_for_tracking(ref, email)
 
     {:noreply,
@@ -51,6 +56,7 @@ defmodule HtimpWeb.Unauth.Admissions.Track do
   def stage_index("submitted"), do: 0
   def stage_index("under_review"), do: 1
   def stage_index("more_info_needed"), do: 1
+  def stage_index("registered"), do: 3
   def stage_index(_decided), do: 2
 
   def status_label(status), do: Admissions.status_label(status)

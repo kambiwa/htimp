@@ -14,6 +14,34 @@ defmodule HtimpWeb.UserSessionController do
     |> redirect(to: ~p"/users/log-in")
   end
 
+  defp create(conn, %{"user" => %{"token" => token}} = params, _info) do
+    result =
+      if params["_action"] == "confirmed" do
+        Accounts.confirm_user_by_magic_link(token)
+      else
+        Accounts.login_user_by_magic_link(token)
+      end
+
+    case result do
+      {:ok, {user, expired_tokens}} ->
+        UserAuth.disconnect_sessions(expired_tokens)
+
+        message =
+          if params["_action"] == "confirmed",
+            do: "User confirmed successfully.",
+            else: "Welcome back!"
+
+        conn
+        |> put_flash(:info, message)
+        |> UserAuth.log_in_user(user)
+
+      {:error, :not_found} ->
+        conn
+        |> put_flash(:error, "The link is invalid or it has expired.")
+        |> redirect(to: ~p"/users/log-in")
+    end
+  end
+
   defp create(conn, %{"user" => user_params}, info) do
     %{"email" => email, "password" => password} = user_params
 

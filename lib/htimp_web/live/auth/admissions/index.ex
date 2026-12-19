@@ -15,9 +15,10 @@ defmodule HtimpWeb.Admin.Admissions.Index do
          user_role: "Admissions staff",
          status_filter: "",
          filter_form: to_form(%{"status" => ""}, as: :filter),
-         statuses: Admissions.statuses(),
+         statuses: Htimp.Admissions.Applicant.review_statuses(),
          selected: nil,
          review_form: nil,
+         intakes: [],
          application_count: 0
        )
        |> load()}
@@ -37,7 +38,8 @@ defmodule HtimpWeb.Admin.Admissions.Index do
        status_filter: status,
        filter_form: to_form(%{"status" => status}, as: :filter),
        selected: nil,
-       review_form: nil
+       review_form: nil,
+       intakes: []
      )
      |> load()}
   end
@@ -48,7 +50,8 @@ defmodule HtimpWeb.Admin.Admissions.Index do
     {:noreply,
      assign(socket,
        selected: applicant,
-       review_form: to_form(Admissions.change_review(applicant), as: :review)
+       review_form: to_form(Admissions.change_review(applicant), as: :review),
+       intakes: Admissions.offer_intakes(applicant)
      )}
   end
 
@@ -69,9 +72,21 @@ defmodule HtimpWeb.Admin.Admissions.Index do
          |> put_flash(:info, "Application #{applicant.reference} updated.")
          |> assign(
            selected: applicant,
-           review_form: to_form(Admissions.change_review(applicant), as: :review)
+           review_form: to_form(Admissions.change_review(applicant), as: :review),
+           intakes: Admissions.offer_intakes(applicant)
          )
          |> load()}
+
+      {:error, {:offer_email_failed, reason}} ->
+        {:noreply,
+         put_flash(
+           socket,
+           :error,
+           "The offer was saved, but its email could not be sent: #{inspect(reason)}. Save the offer again to retry."
+         )}
+
+      {:error, :decision_finalized} ->
+        {:noreply, put_flash(socket, :error, "This application has a final admission decision.")}
 
       {:error, changeset} ->
         {:noreply, assign(socket, review_form: to_form(changeset, as: :review))}
@@ -92,6 +107,8 @@ defmodule HtimpWeb.Admin.Admissions.Index do
   def status_class("under_review"), do: "bg-blue-100 text-blue-800"
   def status_class("more_info_needed"), do: "bg-amber-100 text-amber-800"
   def status_class("offered"), do: "bg-emerald-100 text-emerald-800"
+  def status_class("accepted"), do: "bg-teal-100 text-teal-800"
+  def status_class("declined"), do: "bg-slate-100 text-slate-700"
   def status_class("not_successful"), do: "bg-red-100 text-red-800"
   def status_class(_), do: "bg-slate-100 text-slate-700"
 end

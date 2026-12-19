@@ -14,7 +14,8 @@ defmodule HtimpWeb.Unauth.Programs.Index do
       name: "Diploma in Nursing",
       duration: "3 years",
       icon: "hero-heart",
-      text: "Build the knowledge, clinical skill and compassion at the centre of nursing practice.",
+      text:
+        "Build the knowledge, clinical skill and compassion at the centre of nursing practice.",
       years: [
         %{
           label: "Year 1",

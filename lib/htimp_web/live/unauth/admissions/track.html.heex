@@ -5,51 +5,85 @@
       <div class="lw-orb -left-24 -top-24 -z-10 h-80 w-80 bg-[#2f6fd1]/50"></div>
       <div class="lw-rise mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
         <p class="text-xs font-bold uppercase tracking-[0.2em] text-[#F2B900]">Admissions</p>
-        <h1 class="mt-3 text-4xl font-extrabold tracking-tight sm:text-5xl">Track your application</h1>
+        <h1 class="mt-3 text-4xl font-extrabold tracking-tight sm:text-5xl">
+          Track your application
+        </h1>
       </div>
     </section>
 
     <section class="mx-auto max-w-2xl px-4 py-14 sm:px-6">
       <%!-- LOOKUP --%>
-      <div :if={!@applicant} class="rounded-3xl border border-[#172D52]/10 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-[#111E35] sm:p-8">
+      <div
+        :if={!@applicant}
+        class="rounded-3xl border border-[#172D52]/10 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-[#111E35] sm:p-8"
+      >
         <p class="text-sm leading-6 text-slate-600 dark:text-slate-400">
           Enter the reference number you received when you applied, and the email address you used.
         </p>
         <.form for={@form} id="track-form" phx-submit="lookup" class="mt-6">
-          <.input field={@form[:reference]} label="Reference number" placeholder="HTIMP-XXXXXXXX" autocomplete="off" />
+          <.input
+            field={@form[:reference]}
+            label="Reference number"
+            placeholder="HTIMP-XXXXXXXX"
+            autocomplete="off"
+          />
           <.input field={@form[:email]} type="email" label="Email address" autocomplete="email" />
           <p :if={@not_found} id="track-not-found" class="mb-4 text-sm font-semibold text-red-600">
             We could not find an application with those details. Check the reference and email and try again.
           </p>
-          <button type="submit" phx-disable-with="Searching..." class="inline-flex items-center gap-2 rounded-xl bg-[#F2B900] px-6 py-3.5 text-sm font-bold text-[#172D52] shadow-lg shadow-[#F2B900]/25 transition hover:-translate-y-0.5">
+          <button
+            type="submit"
+            phx-disable-with="Searching..."
+            class="inline-flex items-center gap-2 rounded-xl bg-[#F2B900] px-6 py-3.5 text-sm font-bold text-[#172D52] shadow-lg shadow-[#F2B900]/25 transition hover:-translate-y-0.5"
+          >
             Find my application <.icon name="hero-magnifying-glass" class="size-4" />
           </button>
         </.form>
         <p class="mt-6 text-sm text-slate-600 dark:text-slate-400">
-          Not applied yet? <.link navigate={~p"/admissions"} class="font-bold text-[#8A6A00] underline dark:text-[#F2B900]">Start your application</.link>
+          Not applied yet?
+          <.link
+            navigate={~p"/admissions"}
+            class="font-bold text-[#8A6A00] underline dark:text-[#F2B900]"
+          >Start your application</.link>
         </p>
       </div>
 
       <%!-- RESULT --%>
-      <div :if={@applicant} id="track-result" class="lw-rise rounded-3xl border border-[#172D52]/10 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-[#111E35] sm:p-8">
-        <p class="font-mono text-sm font-black tracking-widest text-[#8A6A00] dark:text-[#F2B900]">{@applicant.reference}</p>
+      <div
+        :if={@applicant}
+        id="track-result"
+        class="lw-rise rounded-3xl border border-[#172D52]/10 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-[#111E35] sm:p-8"
+      >
+        <p class="font-mono text-sm font-black tracking-widest text-[#8A6A00] dark:text-[#F2B900]">
+          {@applicant.reference}
+        </p>
         <h2 class="mt-2 text-2xl font-extrabold text-[#172D52] dark:text-white">
           {@applicant.first_name} {@applicant.last_name}
         </h2>
-        <p class="text-sm text-slate-600 dark:text-slate-400">{programme_name(@applicant.programme)}</p>
+        <p class="text-sm text-slate-600 dark:text-slate-400">
+          {programme_name(@applicant.programme)}
+        </p>
 
         <ol class="mt-8 space-y-6">
           <li :for={{{_key, title, text}, i} <- Enum.with_index(@timeline)} class="flex gap-4">
             <span class={[
               "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-black",
-              i <= stage_index(@applicant.status) && "bg-[#F2B900] text-[#172D52] ring-4 ring-[#F2B900]/20",
-              i > stage_index(@applicant.status) && "bg-[#172D52]/10 text-slate-400 dark:bg-white/10"
+              i <= stage_index(@applicant.status) &&
+                "bg-[#F2B900] text-[#172D52] ring-4 ring-[#F2B900]/20",
+              i > stage_index(@applicant.status) &&
+                "bg-[#172D52]/10 text-slate-400 dark:bg-white/10"
             ]}>
               <.icon :if={i < stage_index(@applicant.status)} name="hero-check" class="size-5" />
               <span :if={i >= stage_index(@applicant.status)}>{i + 1}</span>
             </span>
             <div>
-              <p class={["font-bold", i <= stage_index(@applicant.status) && "text-[#172D52] dark:text-white", i > stage_index(@applicant.status) && "text-slate-400"]}>{title}</p>
+              <p class={[
+                "font-bold",
+                i <= stage_index(@applicant.status) && "text-[#172D52] dark:text-white",
+                i > stage_index(@applicant.status) && "text-slate-400"
+              ]}>
+                {title}
+              </p>
               <p class="text-sm text-slate-600 dark:text-slate-400">{text}</p>
             </div>
           </li>
@@ -57,19 +91,43 @@
 
         <div class={[
           "mt-8 rounded-2xl p-5",
-          @applicant.status == "offered" && "bg-emerald-50 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200",
-          @applicant.status == "not_successful" && "bg-red-50 text-red-900 dark:bg-red-950/40 dark:text-red-200",
-          @applicant.status == "more_info_needed" && "bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200",
-          @applicant.status in ["submitted", "under_review"] && "bg-[#F1F0EB] text-[#172D52] dark:bg-[#0B1424] dark:text-white"
+          @applicant.status == "offered" &&
+            "bg-emerald-50 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200",
+          @applicant.status in ["accepted", "registered"] &&
+            "bg-emerald-50 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200",
+          @applicant.status == "declined" &&
+            "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200",
+          @applicant.status == "not_successful" &&
+            "bg-red-50 text-red-900 dark:bg-red-950/40 dark:text-red-200",
+          @applicant.status == "more_info_needed" &&
+            "bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200",
+          @applicant.status in ["submitted", "under_review"] &&
+            "bg-[#F1F0EB] text-[#172D52] dark:bg-[#0B1424] dark:text-white"
         ]}>
           <p class="text-xs font-bold uppercase tracking-wider">Current status</p>
           <p class="mt-1 text-lg font-extrabold">{status_label(@applicant.status)}</p>
-          <p :if={@applicant.staff_note not in [nil, ""]} class="mt-3 whitespace-pre-line text-sm leading-6">
+          <p :if={@applicant.status == "offered"} class="mt-2 text-sm">
+            Check your email for the secure link to accept or decline this offer.
+          </p>
+          <p :if={@applicant.status == "accepted"} class="mt-2 text-sm">
+            Your offer is accepted. Use the registration link sent to your email to create or link your student account.
+          </p>
+          <p :if={@applicant.status == "registered"} class="mt-2 text-sm">
+            Your student account, student number, and programme enrolment are ready. Log in to open the student portal.
+          </p>
+          <p
+            :if={@applicant.staff_note not in [nil, ""]}
+            class="mt-3 whitespace-pre-line text-sm leading-6"
+          >
             <strong>Message from admissions:</strong> {@applicant.staff_note}
           </p>
         </div>
 
-        <button type="button" phx-click="reset" class="mt-6 text-sm font-bold text-[#8A6A00] underline dark:text-[#F2B900]">
+        <button
+          type="button"
+          phx-click="reset"
+          class="mt-6 text-sm font-bold text-[#8A6A00] underline dark:text-[#F2B900]"
+        >
           Look up a different application
         </button>
       </div>

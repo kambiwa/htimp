@@ -113,7 +113,14 @@
           </p>
         </div>
 
+        <p
+          :if={@selected.status in ["accepted", "declined", "registered"]}
+          class="mt-5 text-sm font-semibold text-slate-600 dark:text-slate-300"
+        >
+          This application has a final decision and can no longer be changed.
+        </p>
         <.form
+          :if={@selected.status not in ["accepted", "declined", "registered"]}
           for={@review_form}
           id="application-review-form"
           phx-submit="save_review"
@@ -124,6 +131,13 @@
             type="select"
             label="Application status"
             options={Enum.map(@statuses, &{status_label(&1), &1})}
+          />
+          <.input
+            field={@review_form[:academic_year_id]}
+            type="select"
+            label="Intake for offer"
+            prompt="Select an intake"
+            options={Enum.map(@intakes, &{&1.name, &1.id})}
           />
           <.input
             field={@review_form[:decision_notes]}

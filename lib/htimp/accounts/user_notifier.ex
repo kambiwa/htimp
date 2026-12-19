@@ -48,6 +48,32 @@ defmodule Htimp.Accounts.UserNotifier do
     end
   end
 
+  def deliver_admission_offer(applicant, intake, url) do
+    deliver(applicant.email, "HTIMP admission offer", """
+
+    Hello #{applicant.first_name},
+
+    You have been offered admission to #{applicant.programme} for #{intake}.
+    Review the offer and accept or decline it using this secure link:
+
+    #{url}
+
+    This link expires in 7 days. If you did not apply, please ignore this email.
+    """)
+  end
+
+  def deliver_student_registration(email, url) do
+    deliver(email, "Complete your HTIMP student registration", """
+
+    Your offer has been accepted. Create your student account and complete
+    registration using this secure link:
+
+    #{url}
+
+    This link expires in 7 days.
+    """)
+  end
+
   defp deliver_magic_link_instructions(user, url) do
     deliver(user.email, "Log in instructions", """
 

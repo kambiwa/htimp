@@ -30,7 +30,7 @@ defmodule HtimpWeb.Admin.AdmissionsTest do
     conn: conn,
     staff_email: staff_email
   } do
-    programme = programme_fixture()
+    {programme, academic_year_id} = programme_fixture()
     reference = "HTIMP-#{System.unique_integer([:positive])}"
 
     {:ok, applicant} =
@@ -67,7 +67,11 @@ defmodule HtimpWeb.Admin.AdmissionsTest do
 
     view
     |> form("#application-review-form",
-      review: %{"status" => "offered", "decision_notes" => "Offer approved"}
+      review: %{
+        "status" => "offered",
+        "academic_year_id" => to_string(academic_year_id),
+        "decision_notes" => "Offer approved"
+      }
     )
     |> render_submit()
 
@@ -89,14 +93,34 @@ defmodule HtimpWeb.Admin.AdmissionsTest do
         returning: [:id]
       )
 
-    %Programme{}
-    |> Programme.changeset(%{
-      institution_id: institution_id,
-      name: "Diploma Programme",
-      code: "diploma-#{System.unique_integer([:positive])}",
-      duration_months: 36,
-      is_published: true
-    })
-    |> Repo.insert!()
+    programme =
+      %Programme{}
+      |> Programme.changeset(%{
+        institution_id: institution_id,
+        name: "Diploma Programme",
+        code: "diploma-#{System.unique_integer([:positive])}",
+        duration_months: 36,
+        is_published: true
+      })
+      |> Repo.insert!()
+
+    {1, [%{id: academic_year_id}]} =
+      Repo.insert_all(
+        "academic_years",
+        [
+          %{
+            institution_id: institution_id,
+            name: "2027",
+            starts_on: ~D[2027-01-01],
+            ends_on: ~D[2027-12-31],
+            is_current: true,
+            inserted_at: now,
+            updated_at: now
+          }
+        ],
+        returning: [:id]
+      )
+
+    {programme, academic_year_id}
   end
 end

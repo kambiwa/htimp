@@ -4,7 +4,9 @@ defmodule Htimp.Admissions.Applicant do
 
   schema "applications" do
     field :institution_id, :id
+    field :academic_year_id, :id
     field :programme_id, :id
+    field :user_id, :id
     field :reference_no, :string
     field :first_name, :string
     field :last_name, :string
@@ -20,6 +22,10 @@ defmodule Htimp.Admissions.Applicant do
     field :reviewed_at, :utc_datetime
     field :submitted_at, :utc_datetime
     field :decision_notes, :string
+    field :offer_response_token_hash, :binary
+    field :offer_expires_at, :utc_datetime
+    field :registration_token_hash, :binary
+    field :registration_expires_at, :utc_datetime
 
     field :programme, :string, virtual: true
     field :reference, :string, virtual: true
@@ -48,14 +54,16 @@ defmodule Htimp.Admissions.Applicant do
 
   def review_changeset(applicant, attrs) do
     applicant
-    |> cast(attrs, [:status, :decision_notes])
+    |> cast(attrs, [:status, :decision_notes, :academic_year_id])
     |> validate_required([:status])
-    |> validate_inclusion(:status, statuses())
+    |> validate_inclusion(:status, review_statuses())
   end
 
   def statuses do
-    ~w(submitted under_review more_info_needed offered not_successful)
+    ~w(submitted under_review more_info_needed offered accepted declined not_successful registered)
   end
+
+  def review_statuses, do: ~w(submitted under_review more_info_needed offered not_successful)
 
   def step_changeset(applicant, attrs, step) when is_integer(step) do
     applicant

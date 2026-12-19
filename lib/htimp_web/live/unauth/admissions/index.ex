@@ -9,7 +9,8 @@ defmodule HtimpWeb.Unauth.Admissions.Index do
   @documents [
     {:id_document, "National Registration Card or passport", true},
     {:results, "Grade 12 certificate or statement of results", true},
-    {:supporting, "Council registration certificate (abridged applicants) or other supporting document", false}
+    {:supporting,
+     "Council registration certificate (abridged applicants) or other supporting document", false}
   ]
 
   @upload_opts [accept: ~w(.pdf .jpg .jpeg .png), max_entries: 1, max_file_size: 5_000_000]
@@ -46,7 +47,8 @@ defmodule HtimpWeb.Unauth.Admissions.Index do
   def handle_event("validate", %{"applicant" => params}, socket) do
     attrs = Map.merge(socket.assigns.attrs, params)
 
-    {:noreply, socket |> assign(attrs: attrs, doc_error: nil) |> assign_form(socket.assigns.step, false)}
+    {:noreply,
+     socket |> assign(attrs: attrs, doc_error: nil) |> assign_form(socket.assigns.step, false)}
   end
 
   # Fired by upload inputs when no applicant params are present.
@@ -64,7 +66,8 @@ defmodule HtimpWeb.Unauth.Admissions.Index do
 
     case step_error(socket, step) do
       nil ->
-        {:noreply, socket |> assign(step: step + 1, doc_error: nil) |> assign_form(step + 1, false)}
+        {:noreply,
+         socket |> assign(step: step + 1, doc_error: nil) |> assign_form(step + 1, false)}
 
       :form ->
         {:noreply, assign_form(socket, step, true)}
@@ -129,7 +132,8 @@ defmodule HtimpWeb.Unauth.Admissions.Index do
         {:noreply, assign(socket, submitted: applicant)}
 
       {:error, changeset} ->
-        {:noreply, assign(socket, form: to_form(%{changeset | action: :validate}, as: :applicant))}
+        {:noreply,
+         assign(socket, form: to_form(%{changeset | action: :validate}, as: :applicant))}
     end
   end
 
@@ -173,10 +177,13 @@ defmodule HtimpWeb.Unauth.Admissions.Index do
   #   do: Enum.any?(programmes, fn {_name, c} -> c == code end)
 
   defp valid_programme?(programmes, code),
-     do: Enum.any?(programmes, &(&1.id == code))
+    do: Enum.any?(programmes, &(&1.id == code))
 
   def abridged?(form), do: form[:programme].value == "abridged"
-  def programme_name(id), do: Htimp.Admissions.Applicant.programme_name(Admissions.programmes(), id)
+
+  def programme_name(id),
+    do: Htimp.Admissions.Applicant.programme_name(Admissions.programmes(), id)
+
   def upload_error_text(:too_large), do: "File is larger than 5 MB"
   def upload_error_text(:not_accepted), do: "Use a PDF, JPG or PNG file"
   def upload_error_text(:too_many_files), do: "Only one file per document"

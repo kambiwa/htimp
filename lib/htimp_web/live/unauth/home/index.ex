@@ -7,7 +7,8 @@ defmodule HtimpWeb.Unauth.Home.Index do
       name: "Diploma in Nursing",
       duration: "3 years",
       icon: "hero-heart",
-      text: "Build the knowledge, clinical skill and compassion at the centre of nursing practice."
+      text:
+        "Build the knowledge, clinical skill and compassion at the centre of nursing practice."
     },
     %{
       name: "Diploma in Midwifery",
@@ -38,8 +39,14 @@ defmodule HtimpWeb.Unauth.Home.Index do
 
   @admissions [
     %{title: "Choose a programme", text: "Find the diploma or upgrading route that fits you."},
-    %{title: "Check requirements", text: "Confirm entry requirements and intake dates with the college."},
-    %{title: "Submit your application", text: "Send your documents as the admissions office directs."}
+    %{
+      title: "Check requirements",
+      text: "Confirm entry requirements and intake dates with the college."
+    },
+    %{
+      title: "Submit your application",
+      text: "Send your documents as the admissions office directs."
+    }
   ]
 
   @impl true

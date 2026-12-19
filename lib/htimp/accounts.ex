@@ -41,7 +41,17 @@ defmodule Htimp.Accounts do
   def get_user_by_email_and_password(email, password)
       when is_binary(email) and is_binary(password) do
     user = Repo.get_by(User, email: email)
+
     if User.valid_password?(user, password) and user.status == "active", do: user
+  end
+
+  def get_user_by_magic_link_token(token) when is_binary(token) do
+    with {:ok, query} <- UserToken.verify_magic_link_token_query(token),
+         {user, _user_token} <- Repo.one(query) do
+      user
+    else
+      _ -> nil
+    end
   end
 
   @doc """
@@ -75,11 +85,73 @@ defmodule Htimp.Accounts do
 
   """
   def register_user(attrs) do
-    %User{}
-    |> User.email_changeset(attrs)
-    |> User.password_changeset(attrs)
-    |> Repo.insert()
+    changeset = User.email_changeset(%User{}, attrs)
+
+    changeset =
+      if Map.has_key?(attrs, :password) or Map.has_key?(attrs, "password") do
+        User.password_changeset(changeset, attrs)
+      else
+        changeset
+      end
+
+    Repo.insert(changeset)
   end
+
+  def deliver_login_instructions(%User{} = user, login_url_fun)
+      when is_function(login_url_fun, 1) do
+    {encoded_token, user_token} = UserToken.build_email_token(user, "login")
+    Repo.insert!(user_token)
+    UserNotifier.deliver_login_instructions(user, login_url_fun.(encoded_token))
+  end
+
+  def login_user_by_magic_link(token) when is_binary(token) do
+    Repo.transact(fn ->
+      with {:ok, query} <- UserToken.verify_magic_link_token_query(token),
+           {user, user_token} <- Repo.one(query),
+           was_unconfirmed? = is_nil(user.confirmed_at),
+           :ok <- ensure_magic_link_login_allowed(user),
+           {:ok, user} <- confirm_if_needed(user) do
+        expired_tokens = if was_unconfirmed?, do: [%{token: user_token.token}], else: []
+
+        Repo.delete_all(
+          from user_token in UserToken,
+            where: user_token.user_id == ^user.id and user_token.context == "login"
+        )
+
+        {:ok, {user, expired_tokens}}
+      else
+        nil -> {:error, :not_found}
+        :error -> {:error, :not_found}
+        {:error, _reason} = error -> error
+      end
+    end)
+  end
+
+  def login_user_by_magic_link(_token), do: {:error, :not_found}
+
+  def confirm_user_by_magic_link(token) when is_binary(token) do
+    Repo.transact(fn ->
+      with {:ok, query} <- UserToken.verify_magic_link_token_query(token),
+           {user, user_token} <- Repo.one(query),
+           {:ok, user} <- confirm_if_needed(user) do
+        expired_tokens =
+          if is_nil(user_token.authenticated_at), do: [%{token: user_token.token}], else: []
+
+        Repo.delete_all(
+          from user_token in UserToken,
+            where: user_token.user_id == ^user.id and user_token.context == "login"
+        )
+
+        {:ok, {user, expired_tokens}}
+      else
+        nil -> {:error, :not_found}
+        :error -> {:error, :not_found}
+        {:error, _reason} = error -> error
+      end
+    end)
+  end
+
+  def confirm_user_by_magic_link(_token), do: {:error, :not_found}
 
   @doc """
   Returns an `%Ecto.Changeset{}` for the registration form.
@@ -254,4 +326,17 @@ defmodule Htimp.Accounts do
       end
     end)
   end
+
+  defp ensure_magic_link_login_allowed(%User{confirmed_at: nil, hashed_password: password})
+       when is_binary(password) do
+    raise "magic link log in is not allowed when an unconfirmed user has a password"
+  end
+
+  defp ensure_magic_link_login_allowed(_user), do: :ok
+
+  defp confirm_if_needed(%User{confirmed_at: nil} = user) do
+    Repo.update(User.confirm_changeset(user))
+  end
+
+  defp confirm_if_needed(%User{} = user), do: {:ok, user}
 end

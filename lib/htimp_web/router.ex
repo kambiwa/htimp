@@ -25,6 +25,7 @@ defmodule HtimpWeb.Router do
       live "/", Unauth.Home.Index, :home
       live "/programmes", Unauth.Programs.Index, :index
       live "/admissions", Unauth.Admissions.Index, :index
+      live "/admissions/respond", Unauth.Admissions.Respond, :show
       live "/users/register", UserLive.Registration, :new
       live "/users/log-in", UserLive.Login, :new
       live "/admissions/track", Unauth.Admissions.Track, :index
@@ -69,6 +70,7 @@ defmodule HtimpWeb.Router do
       live "/admin/finance", Admin.Finance.Index, :index
       live "/admin/users", Admin.Users.Index, :index
       live "/student/dashboard", Student.Dashboard.Index, :index
+      live "/student/registration", Student.Registration, :new
       live "/student/finance", Student.Finance.Index, :index
       live "/student/academics", Student.Portal.Index, :academics
       live "/student/resources", Student.Portal.Index, :resources
